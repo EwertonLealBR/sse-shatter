@@ -69,6 +69,12 @@ if (!result.ok) process.exitCode = 1;
 
 [The probe](examples/provider.mjs) hands your reader a fresh Fetch `Response` on each call. Return the assembled text as a string or promise. Pass the response directly to your local reader, without making a network request. A bad whole response stops the test at `first: 'whole'`. Otherwise it runs every single cut and reports the first failure and total count. Only the final text is compared. Use the parser checks below for event order, IDs and disconnects.
 
+## Did the stream finish successfully?
+
+Run `node --test test/completion.test.mjs` from a checkout. All three synthetic responses contain `ação`, but in this bridge an `error` followed by `message_stop` is still a failure. Only `end_turn` followed by `message_stop` completes the message. EOF after `content_block_stop` means it was interrupted.
+
+Import `probeCompletion` from [examples/completion.mjs](examples/completion.mjs) and call `await probeCompletion(read)`. Your async `read(response)` gets a fresh local Fetch response for each ending, whole and split inside UTF-8 characters. Return `{ text, status }` with status `complete`, `failed` or `interrupted`. For `failed`, also return `errorType: 'invalid_request_error'`.
+
 ## Does the first event arrive before the next read?
 
 Try [this two-read case](https://github.com/mastra-ai/mastra/issues/34058#issuecomment-7909434171) with a sequential reader. The first read ends in `\r\r`, enough to dispatch event 1. The second starts with the matching LF and carries event 2. A reader that buffers until EOF can return the right values and still leave the user waiting.

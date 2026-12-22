@@ -69,6 +69,12 @@ if (!result.ok) process.exitCode = 1;
 
 [O exemplo](examples/provider.mjs) entrega uma nova `Response` da API Fetch a cada chamada. Passe essa resposta ao leitor local, sem fazer requisições. Retorne o texto completo como string ou promessa. Se a resposta inteira já falhar, o teste para em `first: 'whole'`. Caso contrário, testa cada corte e informa a primeira falha e o total. A comparação considera só o texto final. Para conferir ordem, IDs e desconexões, use os testes de eventos abaixo.
 
+## A transmissão terminou com sucesso?
+
+Na raiz do repositório, rode `node --test test/completion.test.mjs`. As três respostas sintéticas contêm `ação`, mas nesta integração um `error` seguido de `message_stop` continua sendo uma falha. Só `end_turn` seguido de `message_stop` conclui a mensagem. O fim do fluxo após `content_block_stop` indica uma interrupção.
+
+Importe `probeCompletion` de [examples/completion.mjs](examples/completion.mjs) e chame `await probeCompletion(read)`. A função assíncrona `read(response)` recebe uma nova resposta local da API Fetch para cada final, inteira e com cortes dentro dos caracteres UTF-8. Retorne `{ text, status }` com o status `complete`, `failed` ou `interrupted`. Para `failed`, inclua também `errorType: 'invalid_request_error'`.
+
 ## O primeiro evento chega antes da próxima leitura?
 
 Experimente [este caso de duas leituras](https://github.com/mastra-ai/mastra/issues/34058#issuecomment-7909434171) com um leitor sequencial. A primeira leitura termina em `\r\r`, o suficiente para emitir o evento 1. A segunda começa com o LF que completa a quebra de linha e traz o evento 2. Um leitor que guarda tudo até o fim pode devolver os valores certos e ainda deixar o usuário esperando.
