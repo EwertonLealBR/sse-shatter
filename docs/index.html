@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>UTF-8 byte lab · sse-shatter</title>
-<meta name="description" content="Move a single byte boundary in a streamed SSE response. Compare two decoders and reproduce the exact split in Node.js.">
+<meta name="description" content="Move a byte boundary in an SSE response. Compare two decoders and download the exact split to test your own reader.">
 <meta property="og:title" content="How a one-byte shift changes “ação” · sse-shatter">
 <meta property="og:description" content="Explore UTF-8 streaming errors in an interactive example. English and Portuguese.">
 <meta property="og:type" content="website">
@@ -46,6 +46,14 @@ input{accent-color:var(--ink);width:calc(100% + 16px);height:44px;cursor:pointer
 .row b{color:var(--ok)}
 .row .bad{color:var(--fail)}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;padding:16px;background:var(--ink);color:white;font:15px/1.6 var(--mono);user-select:all}
+.export{border-top:1px solid var(--line);padding-top:18px}
+.export h2{font-size:22px;line-height:1.25;letter-spacing:-.025em;margin:0}
+#download{background:var(--ok);color:white;font-weight:600;padding:10px 16px;text-decoration:none;border-radius:4px}
+#download:hover{background:var(--ink)}
+.export small{display:block;margin:6px 0;color:var(--quiet)}
+summary{cursor:pointer;color:var(--ok);padding:10px 0;font-weight:600}
+details[open]{padding-bottom:12px}
+details pre{font-size:14px}
 footer{flex-wrap:wrap;color:var(--quiet);border-top:1px solid var(--line);margin-top:28px;padding-top:12px}
 a{color:var(--ok);padding:12px 0}
 @media(max-width:600px){
@@ -87,10 +95,39 @@ a{color:var(--ok);padding:12px 0}
 </div>
 </section>
 <p id="why"></p>
+<section class="export" aria-labelledby="try">
+<div class="tools">
+<div><h2 id="try"></h2><small id="sizes"></small></div>
+<a id="download" aria-describedby="sizes" download></a>
+</div>
+<p id="how"></p>
+<details><summary id="view"></summary><pre id="record"></pre></details>
+<details><summary id="python"></summary><pre id="pyExample"></pre></details>
+<details><summary id="node"></summary><pre id="jsExample"></pre></details>
+</section>
 <section><small id="replay"></small><pre id="command"></pre></section>
 </main>
 <footer><span id="footer"></span><a href="https://github.com/EwertonLealBR/sse-shatter" rel="noreferrer">GitHub ↗</a></footer>
 <noscript>This offline experiment requires JavaScript. Esta demonstração local exige JavaScript.</noscript>
+<script id="fixture">
+'use strict';
+// Keep this page self-contained for file:// use. The tests compare every cut with the library.
+const original = 'ação 🧩 读';
+const wire = new TextEncoder().encode([
+  ': keep-alive', 'id: 1', 'event: delta', 'data: {"text":"' + original + '"}', '',
+  'id: 2', 'event: delta', 'data: {"text":', 'data: "fim"}', '', 'data: [DONE]', '', ''
+].join('\r\n'));
+function createReplay(position) {
+  const chunks = [wire.slice(0, position), wire.slice(position)].map(
+    chunk => btoa(String.fromCharCode(...chunk))
+  );
+  return {
+    name: 'sse-delta-' + position + '.json',
+    json: JSON.stringify({ case: 'split:' + position, chunks }) + '\n',
+    remaining: wire.length - position
+  };
+}
+</script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -103,6 +140,10 @@ const strings = {
     split:'The boundary splits the bytes of %s. Decoding the chunks separately inserts replacement characters.',
     clear:'This cut falls between complete characters. Both readers recover the same text.',
     why:'One TextDecoder with stream: true keeps incomplete bytes until the next chunk. Flush once at the end.',
+    try:'Test your decoder', download:'Download JSON', sizes:'Two reads',
+    how:'Download the synthetic SSE response or save the JSON below. Each example decodes two Base64 chunks. Run it in the same folder, then try your decoder with the same two reads.',
+    view:'View JSON',
+    python:'Python 3 example', node:'Node.js 20+ example (.mjs)',
     replay:'REPLAY IN THE REPOSITORY · NODE 20+', footer:'Offline experiment / delta fixture'
   },
   pt: {
@@ -113,11 +154,14 @@ const strings = {
     split:'O corte separou os bytes de %s. Ao ler cada parte isoladamente, aparecem caracteres de substituição.',
     clear:'O corte ficou entre caracteres completos. Os dois leitores recuperaram o mesmo texto.',
     why:'Um único TextDecoder com stream: true guarda os bytes incompletos até o trecho seguinte. Finalize a leitura só no fim.',
+    try:'Teste seu leitor', download:'Baixar JSON', sizes:'Duas leituras',
+    how:'Baixe a resposta SSE simulada ou salve o JSON abaixo. Cada exemplo decodifica dois trechos em Base64. Rode o exemplo na pasta do arquivo e teste seu leitor com as mesmas duas leituras.',
+    view:'Ver JSON',
+    python:'Exemplo em Python 3', node:'Exemplo em Node.js 20+ (.mjs)',
     replay:'REPRODUZIR NO REPOSITÓRIO · NODE 20+', footer:'Teste local / exemplo delta'
   }
 };
 let language = navigator.language.startsWith('pt') ? 'pt' : 'en';
-const original = 'ação 🧩 读';
 const encode = s => new TextEncoder().encode(s);
 const bytes = encode(original);
 const cells = [];
@@ -153,6 +197,37 @@ function render() {
   $('safe').textContent = combined;
   $('check').textContent = failed ? t.fail : t.pass;
   $('check').classList.toggle('bad', failed);
+  const file = createReplay(position);
+  $('download').download = file.name;
+  $('download').href = 'data:application/json;charset=utf-8,' + encodeURIComponent(file.json);
+  $('view').textContent = t.view + ' · ' + file.name;
+  $('record').textContent = file.json;
+  $('sizes').textContent = t.sizes + ' · ' + position + ' + ' + file.remaining + ' bytes';
+  $('pyExample').textContent = [
+    'import base64',
+    'import codecs',
+    'import json',
+    'from pathlib import Path',
+    '',
+    'case = json.loads(Path("' + file.name + '").read_bytes())',
+    'chunks = [base64.b64decode(s) for s in case["chunks"]]',
+    'assert [len(c) for c in chunks] == [' + position + ', ' + file.remaining + ']',
+    'text = "".join(codecs.iterdecode(chunks, "utf-8"))',
+    'assert text == b"".join(chunks).decode("utf-8")',
+    'print(case["case"], "OK")'
+  ].join('\n');
+  $('jsExample').textContent = [
+    "import assert from 'node:assert/strict';",
+    "import { readFileSync } from 'node:fs';",
+    '',
+    "const input = JSON.parse(readFileSync('" + file.name + "', 'utf8'));",
+    "const chunks = input.chunks.map(s => Buffer.from(s, 'base64'));",
+    'assert.deepEqual(chunks.map(c => c.length), [' + position + ', ' + file.remaining + ']);',
+    'const reader = new TextDecoder();',
+    "const text = chunks.map(c => reader.decode(c, { stream: true })).join('') + reader.decode();",
+    "assert.equal(text, Buffer.concat(chunks).toString('utf8'));",
+    "console.log(input.case, 'OK');"
+  ].join('\n');
   $('command').textContent = 'node bin/cli.js check examples/broken.mjs --fixture delta --case split:' + position;
   // Share a reproducible offset without sending any sample text to a server.
   if (location.protocol === 'https:' || location.protocol === 'http:') {
@@ -163,7 +238,7 @@ function render() {
 function translate() {
   document.documentElement.lang = language === 'pt' ? 'pt-BR' : 'en';
   const t = strings[language];
-  for (const id of ['headline','intro','lang','label','reset','one','two','why','replay','pass','footer']) {
+  for (const id of ['headline','intro','lang','label','reset','one','two','why','try','download','how','python','node','replay','pass','footer']) {
     $(id).textContent = t[id];
   }
   for (const id of ['prev','next']) $(id).setAttribute('aria-label', t[id]);
