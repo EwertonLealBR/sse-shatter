@@ -17,7 +17,7 @@ Selecione **Baixar JSON** no [laboratório online](https://ewertonlealbr.github.
 Com Node.js 20+ e um projeto npm existente, instale a versão do GitHub como dependência de desenvolvimento. Não precisa de conta no registro.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.6.0/sse-shatter-0.6.0.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.0/sse-shatter-0.7.0.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -121,7 +121,19 @@ A função `read({ stream, onChunk })` deve retornar uma promessa que se conclui
 
 [Baixe as amostras](examples/text-cases.json). Um leitor pode decodificar todos os bytes corretamente e ainda perder um evento inteiro se procurar apenas `data: ` com espaço. Experimente `chat.compact`, sem espaço, e `chat.one-lf`, sem a linha vazia final.
 
-Execute um dos exemplos na raiz do projeto. Os dois usam o mesmo arquivo.
+Se seu leitor só aceita Chat Completions, teste apenas os 20 casos de chat. Com Node.js 20+ e sse-shatter 0.7.0 instalado, salve o trecho como `check.mjs` e execute `node check.mjs`.
+
+```js
+import { checkText, readExample } from 'sse-shatter/text';
+
+const report = await checkText(readExample, 'chat');
+if (report.failed) throw new Error(JSON.stringify(report.first));
+console.log(report.checked); // 1495
+```
+
+Substitua `readExample` pela sua função síncrona ou assíncrona. Ela recebe `(format, chunks)` e devolve um array com os trechos de texto na ordem recebida. Use `'messages'` para os 14 casos de Messages (1.501 verificações). Se houver falha, o relatório identifica o caso e o corte nos bytes sem imprimir seu texto. A função usa o Node para carregar os casos do disco.
+
+Na raiz do repositório, os dois comandos abaixo também aceitam `chat`, `messages` ou o identificador de um caso. O terminal mostra um resumo. Omita o seletor para executar os 34 casos.
 
 ```sh
 node examples/check-text.mjs
@@ -130,13 +142,13 @@ python -I -B examples/check_text.py
 
 O resultado esperado é `{"checked":2996,"failed":0}`. Acrescente `--broken chat.utf8` a qualquer comando para provocar uma falha. Dos 74 cortes individuais, oito separam partes de um caractere. A leitura byte a byte também falha. A leitura integral passa. Os casos são fictícios e não medem a taxa de erro em produção.
 
-Acrescente `chat.u2028` a um dos comandos e depois experimente `chat.u2028-escaped`. Os dois casos devem entregar os mesmos dois trechos. Se só o segundo passar, confira a separação das linhas. Em Python, `str.splitlines()` também separa o texto em U+2028, U+2029 e U+0085 dentro de uma string JSON. O [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) usa apenas CR, LF ou CRLF. Repita a comparação com `chat.u2029` e `chat.u0085`.
+Acrescente `chat.u2028` a um dos comandos e depois experimente `chat.u2028-escaped`. O leitor deve emitir os mesmos dois trechos nos dois casos. Se só o segundo passar, confira a separação das linhas. Em Python, `str.splitlines()` também separa o texto em U+2028, U+2029 e U+0085 dentro de uma string JSON. O [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) usa apenas CR, LF ou CRLF. Repita a comparação com `chat.u2029` e `chat.u0085`.
 
 - Codifique cada `wire` em UTF-8, preservando todas as quebras de linha e ocorrências de U+FEFF. Reinicie o leitor a cada teste. Envie tudo de uma vez, um byte por vez e depois em dois blocos para cada posição de corte entre bytes.
 - Passe o campo `format` (`chat` ou `messages`) e os blocos ao seu leitor. Compare a lista ordenada de fragmentos de texto emitidos com `deltas`, inclusive quando ela estiver vazia. Em [JavaScript](examples/check-text.mjs), chame `await checkText(read, 'chat.compact')`. Em [Python 3.10+](examples/check_text.py), use `check_text(read, 'chat.compact')`. Omita o identificador para testar tudo.
 - São fragmentos mínimos de [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events/) e [Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) para testar a separação dos eventos. Um SDK pode exigir eventos adicionais. O texto esperado segue as [regras de envio do SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). Remova apenas a primeira marca de ordem de bytes (BOM) no início, una campos de dados consecutivos com LF e descarte o evento inacabado no fim da transmissão. O aplicativo pode informar separadamente que a resposta foi interrompida.
 
-Os leitores Node dos exemplos tratam a marca inicial explicitamente para evitar [uma falha ao dividir a sequência](https://github.com/nodejs/node/issues/67561). Os casos `double-bom` e `embedded-bom` verificam se uma segunda marca ou um U+FEFF no conteúdo permanece após a decodificação.
+Os leitores Node dos exemplos tratam a marca inicial explicitamente para evitar [uma falha ao dividir a sequência](https://github.com/nodejs/node/issues/67561). Os casos `double-bom` e `embedded-bom` verificam se uma segunda marca ou um U+FEFF no conteúdo permanece após a decodificação. Se apenas `double-bom` falhar, confira se o decodificador e o leitor SSE removem a marca inicial. Se o leitor já faz isso, preserve a marca no decodificador com `new TextDecoder("utf-8", { ignoreBOM: true })`.
 
 ## Teste com uma biblioteca de streaming
 
@@ -145,7 +157,10 @@ O [adaptador opcional de eventsource-parser](examples/eventsource-parser.mjs) pr
 ```sh
 npm install --ignore-scripts --no-save --no-package-lock eventsource-parser@4.1.3
 node bin/cli.js check examples/eventsource-parser.mjs --events --fixture delta --all-cuts
+node examples/check-eventsource-text.mjs
 ```
+
+O [segundo script](examples/check-eventsource-text.mjs) verifica o texto dos dois formatos, inclusive com a marca inicial dividida ou duplicada. O esperado é zero falhas em cada formato.
 
 O exemplo `delta` executa 291 verificações. Repita com `tool`, `edges`, `cutoff` e `malformed` para chegar a 1.157 no total. Apenas esse exemplo depende da biblioteca externa. Um evento SSE pode transportar JSON inválido sem quebrar o protocolo.
 
