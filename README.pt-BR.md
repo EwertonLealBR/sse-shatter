@@ -15,7 +15,7 @@ Mova o corte do byte 52 para o 53 e veja o “ç” voltar. Compartilhe o endere
 Com Node.js 20+ e um projeto npm existente, instale a versão do GitHub como dependência de desenvolvimento. Não precisa de conta no registro.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.4.0/sse-shatter-0.4.0.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.5.0/sse-shatter-0.5.0.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -73,7 +73,7 @@ if (!result.ok) process.exitCode = 1;
 
 Faça um corte logo depois de `data: {"a":1,\n`. A próxima leitura começa com `data: "b":2}\n\n`. Se o leitor confundir o fim do primeiro bloco com uma linha em branco, vai tentar interpretar metade de um objeto. O inverso também importa. Mesmo com o JSON completo, o [envio do evento SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation) exige uma linha em branco.
 
-Na cópia do repositório, rode `node --test case-studies/json-lines.test.mjs`. Para testar seu SDK, copie [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) para um projeto com sse-shatter 0.4.0 instalado. Aponte a segunda importação para o seu leitor local. Ele recebe uma nova `Response` da API Fetch a cada chamada e deve devolver um iterável síncrono ou assíncrono de objetos já decodificados. Pode também devolver uma promessa desse iterável.
+Na cópia do repositório, rode `node --test case-studies/json-lines.test.mjs`. Para testar seu SDK, copie [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) para um projeto com sse-shatter 0.5.0 instalado. Aponte a segunda importação para o seu leitor local. Ele recebe uma nova `Response` da API Fetch a cada chamada e deve devolver um iterável síncrono ou assíncrono de objetos já decodificados. Pode também devolver uma promessa desse iterável.
 
 ```js
 import { probeJsonLines } from './json-lines.mjs';
@@ -227,7 +227,7 @@ O isolamento procura o mesmo diagnóstico, inclusive a posição quando disponí
 
 No [teste de regressão](test/pairs.test.js), o leitor esquece o CR quando recebe um trecho vazio antes do LF. Todos os cortes isolados passam. Com `pair:7,7`, ele interpreta o LF como uma linha em branco e divide em dois um evento de várias linhas.
 
-Na pasta do código-fonte atual, teste o leitor correto com os mesmos bytes. Essas opções surgiram depois da versão 0.4.0.
+Na pasta do código-fonte atual, teste o leitor correto com os mesmos bytes.
 
 ```js
 import { check, replay } from 'sse-shatter';
@@ -239,6 +239,25 @@ console.log(replay(wire, 'pair:7,7').map(chunk => chunk.length)); // [7, 0, 9]
 ```
 
 Rode `node bin/cli.js check examples/streaming.mjs --all-pairs` para testar a amostra delta. Use essa opção separada das sementes, tentativas, cortes isolados ou de um caso específico. Para N bytes, há (N + 1)(N + 2)/2 combinações, até 13.041 chamadas ao adaptador. Um caso explícito `--case pair:A,B` também funciona com entradas maiores, até o limite habitual de 65.536 bytes. Preserve os trechos vazios na reprodução. A verificação compara apenas os eventos finais.
+
+### Uma segunda marca de ordem dos bytes muda o próximo evento?
+
+Baixe [seis casos em UTF-8](examples/bom-cases.json). [O SSE remove uma única marca de ordem dos bytes no início do fluxo](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). No caso `after-event`, a marca após o evento A faz parte do nome do próximo campo. Esse campo é ignorado. Mesmo com um corte antes da marca, a saída deve ser A e C. Veja o [relato no SDK Python](https://github.com/friendliai/friendli-python/issues/116#issuecomment-7993404194).
+
+Rode o trecho em Python com a sua função `read(chunks)` que devolve uma lista dos textos dos eventos. A cada chamada, inicie um leitor novo, entregue os três trechos de bytes em ordem e só então sinalize o fim. Os seis casos cobrem 2.571 combinações e dispensam a instalação do Node.
+
+```python
+import json
+from pathlib import Path
+
+for case in json.loads(Path("bom-cases.json").read_text(encoding="utf-8")):
+    wire = case["wire"].encode("utf-8")
+    for a in range(len(wire) + 1):
+        for b in range(a, len(wire) + 1):
+            chunks = [wire[:a], wire[a:b], wire[b:]]
+            if read(chunks) != case["data"]:
+                raise AssertionError((case["id"], a, b))
+```
 
 ### Amostras sintéticas
 
