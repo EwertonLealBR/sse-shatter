@@ -31,9 +31,14 @@ function* plans(length) {
   for (let i = 1; i < length; i++) yield 'split:' + i;
 }
 
-export async function checkText(read, id) {
+function selectCases(selector) {
+  return selector === undefined ? cases
+    : cases.filter(item => item.format === selector || item.id === selector);
+}
+
+export async function checkText(read, selector) {
   if (typeof read !== 'function') throw new TypeError('Expected a text delta reader');
-  const selected = id === undefined ? cases : cases.filter(item => item.id === id);
+  const selected = selectCases(selector);
   if (!selected.length) throw new RangeError('Unknown text case');
   const report = { checked: 0, failed: 0 };
   for (const item of selected) {
@@ -62,8 +67,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const args = process.argv.slice(2);
   const demo = args[0] === '--broken';
   if (demo) args.shift();
-  if (args.length > 1 || (args.length && !cases.some(c => c.id === args[0]))) {
-    console.error('Usage: node examples/check-text.mjs [--broken] [case-id]');
+  if (args.length > 1 || !selectCases(args[0]).length) {
+    console.error('Usage: node examples/check-text.mjs [--broken] [chat|messages|case-id]');
     process.exitCode = 2;
   } else {
     const report = await checkText(demo ? broken : readExample, args[0]);
