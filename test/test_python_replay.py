@@ -1,7 +1,9 @@
 """Exercise the optional Python consumer against bytes emitted by the CLI."""
 
+import asyncio
 import base64
 import json
+import runpy
 import subprocess
 import sys
 import unittest
@@ -109,3 +111,55 @@ class PortableTextCases(unittest.TestCase):
         result = self.probe("unknown")
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, b"")
+
+
+class AsyncTextCases(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        module = runpy.run_path(str(ROOT / "examples/check_text.py"))
+        self.check = module["check_text_async"]
+        self.reference = module["read_example"]
+
+    async def test_awaitable_and_async_iterator(self):
+        async def collect(fmt, chunks):
+            return self.reference(fmt, chunks)
+
+        async def stream(fmt, chunks):
+            for delta in self.reference(fmt, chunks):
+                yield delta
+
+        for read, selector, count in [(collect, "chat", 1495), (stream, "messages", 1501)]:
+            with self.subTest(selector=selector):
+                result = await self.check(read, selector)
+                self.assertEqual(result, {"checked": count, "failed": 0})
+
+    async def test_delta_mismatch_does_not_echo_payload(self):
+        async def stream(fmt, chunks):
+            if len(chunks) == 1:
+                yield "PRIVATE"
+            else:
+                yield self.reference(fmt, chunks)[0]
+
+        self.assertEqual(await self.check(stream, "chat.utf8"), {
+            "checked": 76, "failed": 1,
+            "first": {"id": "chat.utf8", "plan": "whole", "reason": "deltas"},
+        })
+
+    async def test_reader_error_and_cancellation(self):
+        async def broken(fmt, chunks):
+            yield self.reference(fmt, chunks)[0]
+            raise RuntimeError("PRIVATE")
+
+        async def cancelled(fmt, chunks):
+            raise asyncio.CancelledError
+
+        result = await self.check(broken, "chat.u2028")
+        self.assertEqual(result, {
+            "checked": 99, "failed": 99,
+            "first": {"id": "chat.u2028", "plan": "whole", "reason": "reader-threw"},
+        })
+        with self.assertRaises(asyncio.CancelledError):
+            await self.check(cancelled)
+        with self.assertRaises(ValueError):
+            await self.check(broken, "unknown")
+        with self.assertRaises(TypeError):
+            await self.check(None)
