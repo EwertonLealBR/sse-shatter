@@ -1,6 +1,6 @@
 {
   "name": "sse-shatter",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Find byte boundaries that break your Server-Sent Events parser. Offline fixtures, repeatable seeds and exact replays.",
   "license": "MIT",
   "type": "module",

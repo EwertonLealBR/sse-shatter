@@ -1,4 +1,6 @@
 export type Input = string | Uint8Array;
+/** Owned bytes. Uint8Array.of also works with TypeScript versions before generic typed arrays. */
+export type ReplayChunk = ReturnType<typeof Uint8Array.of>;
 export type Plan = 'whole' | 'byte' | 'utf8' | 'crlf' |
   `pair:${number},${number}` |
   `seed:${number}` | `split:${number}` | `prefix:${number}` | `prefix:${number}@split:${number}`;
@@ -9,7 +11,7 @@ export interface SSEEvent {
   id: string;
 }
 export type Adapter<T = string> =
-  (chunks: Uint8Array[]) => readonly T[] | PromiseLike<readonly T[]>;
+  (chunks: ReplayChunk[]) => readonly T[] | PromiseLike<readonly T[]>;
 export type Options = { isolate?: boolean } & (
   | { only: Plan; seed?: never; trials?: never; allCuts?: never; allPairs?: never }
   | { only?: never; seed?: number; trials?: number; allCuts?: boolean; allPairs?: false }
@@ -35,5 +37,5 @@ export function check(parser: Adapter, input: Input,
   options?: Options & { events?: false }): Promise<Result>;
 export function check(parser: Adapter<SSEEvent>, input: Input,
   options: Options & { events: true }): Promise<Result>;
-export function replay(input: Input, plan: Plan): Uint8Array[];
+export function replay(input: Input, plan: Plan): ReplayChunk[];
 export function reference(input: Input): SSEEvent[];

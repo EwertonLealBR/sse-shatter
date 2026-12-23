@@ -1,3 +1,5 @@
+import type { ReplayChunk } from './index.js';
+
 export type ProbeResult =
   | { ok: true; cuts: number; failed: 0 }
   | {
@@ -14,7 +16,7 @@ export function probe(
 ): Promise<ProbeResult>;
 
 export interface DeliveryInput {
-  stream: ReadableStream<Uint8Array>;
+  stream: ReadableStream<ReplayChunk>;
   onChunk: (event: unknown) => void;
 }
 
