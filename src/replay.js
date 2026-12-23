@@ -1,6 +1,7 @@
 import { toBytes } from './reference.js';
 
 const MODULUS = 2 ** 32;
+export const MAX_PAIR_BYTES = 160;
 
 function* randomCuts(length, seed) {
   let offset = 0;
@@ -41,6 +42,14 @@ function* cuts(bytes, plan) {
 export function replay(input, plan) {
   const bytes = toBytes(input);
   if (typeof plan !== 'string') throw new TypeError('Expected case name');
+  const pair = /^pair:(0|[1-9]\d{0,4}),(0|[1-9]\d{0,4})$/.exec(plan);
+  if (pair) {
+    const a = Number(pair[1]);
+    const b = Number(pair[2]);
+    if (a > b || b > bytes.length) throw new RangeError('Expected ordered cuts within input');
+    // Empty reads are observable here, including before and after the payload.
+    return [bytes.slice(0, a), bytes.slice(a, b), bytes.slice(b)];
+  }
   const prefix = /^prefix:(0|[1-9]\d{0,9})(?:@split:([1-9]\d{0,9}))?$/.exec(plan);
   if (prefix) {
     const end = Number(prefix[1]);
@@ -62,7 +71,14 @@ export function replay(input, plan) {
   return chunks;
 }
 
-export function* plans(length, { only, seed = 42, trials = 8, allCuts = false }) {
+export function* plans(length, { only, seed = 42, trials = 8, allCuts = false, allPairs = false }) {
+  if (allPairs) {
+    if (length > MAX_PAIR_BYTES) throw new RangeError('Pair search requires at most ' + MAX_PAIR_BYTES + ' bytes');
+    for (let a = 0; a <= length; ++a) {
+      for (let b = a; b <= length; ++b) yield 'pair:' + a + ',' + b;
+    }
+    return;
+  }
   if (only !== undefined) {
     yield only;
     return;

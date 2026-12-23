@@ -51,13 +51,16 @@ export async function check(parser, input, options = {}) {
     throw new TypeError('Expected options object');
   }
   for (const key of Object.keys(options)) {
-    if (!['only', 'seed', 'trials', 'allCuts', 'events', 'isolate'].includes(key)) {
+    if (!['only', 'seed', 'trials', 'allCuts', 'allPairs', 'events', 'isolate'].includes(key)) {
       throw new TypeError('Unknown check option');
     }
-    if (['events', 'allCuts', 'isolate'].includes(key) && typeof options[key] !== 'boolean') {
+    if (['events', 'allCuts', 'allPairs', 'isolate'].includes(key) && typeof options[key] !== 'boolean') {
       throw new TypeError('Expected boolean option');
     }
   }
+  if (options.allPairs && [options.only, options.seed, options.trials, options.allCuts].some(
+    value => value !== undefined
+  )) throw new TypeError('Do not combine allPairs with another plan or generator');
   if (options.only !== undefined && [options.seed, options.trials, options.allCuts].some(
     value => value !== undefined
   )) throw new TypeError('Do not combine only with a case generator');
@@ -78,7 +81,7 @@ export async function check(parser, input, options = {}) {
       let offset = 0;
       for (let i = 0; i < Math.min(64, count - 1); ++i) {
         offset += chunks[i].length;
-        boundaries.push(offset);
+        if (offset > 0 && offset < bytes.length && offset !== boundaries.at(-1)) boundaries.push(offset);
       }
     }
     ++checked;
