@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import parse from '../examples/streaming.mjs';
-import { probeJsonLines } from './json-lines.mjs';
+import { probeJsonLines } from 'sse-shatter/json-lines';
 
 async function chunksOf(response) {
   const chunks = [];
