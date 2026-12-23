@@ -133,6 +133,24 @@ console.log(report.checked); // 1495
 
 Substitua `readExample` pela sua função síncrona ou assíncrona. Ela recebe `(format, chunks)` e devolve um array com os trechos de texto na ordem recebida. Use `'messages'` para os 14 casos de Messages (1.501 verificações). Se houver falha, o relatório identifica o caso e o corte nos bytes sem imprimir seu texto. A função usa o Node para carregar os casos do disco.
 
+**Leitor assíncrono em Python 3.10 ou superior, só com a biblioteca padrão.** Use **Download raw file** no GitHub para salvar [check_text.py](examples/check_text.py) e [text-cases.json](examples/text-cases.json) na mesma pasta. Salve o exemplo abaixo como `smoke.py` nessa pasta e execute `python -B smoke.py`. Não precisa instalar Node nem clonar o projeto.
+
+```python
+import asyncio
+from check_text import check_text_async, read_example
+
+async def stream(fmt, chunks):
+    for delta in read_example(fmt, chunks):
+        yield delta
+
+report = asyncio.run(check_text_async(stream, "chat.bom"))
+print(report)
+if report["failed"]:
+    raise SystemExit(1)
+```
+
+O resultado esperado é de 52 verificações e zero falhas. Substitua `stream` pelo seu gerador assíncrono ou por uma corrotina que devolva uma lista de fragmentos de texto. Envie todos os blocos do mesmo teste ao mesmo leitor e reinicie o leitor no próximo teste. Se o loop de eventos já estiver em execução, use `await check_text_async(stream, "chat.bom")`. A verificação compara os fragmentos finais em ordem, sem medir o tempo de entrega.
+
 Na raiz do repositório, os dois comandos abaixo também aceitam `chat`, `messages` ou o identificador de um caso. O terminal mostra um resumo. Omita o seletor para executar os 34 casos.
 
 ```sh

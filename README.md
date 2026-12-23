@@ -133,6 +133,24 @@ console.log(report.checked); // 1495
 
 Replace `readExample` with your own sync or async function that accepts `(format, chunks)`. Return the individual text deltas in order. Use `'messages'` for the 14 Messages cases (1,501 checks). If a test fails, the report identifies the case and byte plan without printing your text. The helper loads fixtures from disk in Node.
 
+**Async Python reader (3.10+, standard library).** Save [check_text.py](examples/check_text.py) and [text-cases.json](examples/text-cases.json) together using **Download raw file** on GitHub. Save this as `smoke.py` beside them and run `python -B smoke.py`. No Node or checkout required.
+
+```python
+import asyncio
+from check_text import check_text_async, read_example
+
+async def stream(fmt, chunks):
+    for delta in read_example(fmt, chunks):
+        yield delta
+
+report = asyncio.run(check_text_async(stream, "chat.bom"))
+print(report)
+if report["failed"]:
+    raise SystemExit(1)
+```
+
+Expect 52 checks and zero failures. Replace `stream` with your async generator or a coroutine returning a list of text deltas. Feed each chunk to the same reader within a plan and start fresh for the next plan. Inside an existing event loop, use `await check_text_async(stream, "chat.bom")`. The check compares final deltas in order. It does not measure arrival time.
+
 In a checkout, both commands below also accept `chat`, `messages` or a single case ID. The CLI prints a summary. Omit the selector to run all 34 cases.
 
 ```sh
