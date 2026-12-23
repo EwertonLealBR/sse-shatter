@@ -4,7 +4,25 @@
 
 Can a truncated stream leave a session pinned to the wrong model? This standalone check reproduces the [OpenBridge #150](https://github.com/d-kavinraja/openbridge/issues/150) accounting bug with a local HTTP proxy, a mock Anthropic provider and synthetic data. It checks the bytes received by the client, attempts, errors, tokens and requests to save the model. It needs no API key or change to OpenBridge dependencies.
 
-## Run a single case
+## Can one missing byte hide a stop event?
+
+Run from the sse-shatter checkout with Node.js 20 or newer. The example uses the local library and a synthetic Fetch response. You don't need a provider, an OpenBridge checkout or a package install.
+
+```sh
+node --test case-studies/last-byte.test.mjs
+```
+
+Expect seven passing tests. All responses have HTTP status 200, the text `ação` and a complete `message_stop` JSON object. The reader only dispatches the last event if it receives [a blank line](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation).
+
+| Last bytes on the wire | Drop one byte | Drop two bytes |
+| --- | --- | --- |
+| LF LF | Interrupted | Outside this test |
+| CR CR | Interrupted | Outside this test |
+| CRLF CRLF | Dispatched, the final CR still counts | Interrupted |
+
+To see a bug, temporarily replace the body of `sawStop(response)` with `return response.ok;` and rerun. Three tests fail. Replace it with your reader and return a boolean indicating whether it dispatched `message_stop`. Every replay splits the two UTF-8 bytes of `ç`. These tests check dispatch at EOF for a tiny synthetic event sequence. They don't verify provider success, billing, or the full message lifecycle.
+
+## Run against OpenBridge
 
 Run from the sse-shatter root with Node.js 20 or later. Point the command at a trusted local OpenBridge checkout. The script imports code from that checkout. No package install is needed. The [revision tested in PR #211](https://github.com/EwertonLealBR/openbridge/commit/0242390e6ab191a818eaeb3034671e35907cd871) should print `PASS 45` in quick mode. This independent check uses sse-shatter outside OpenBridge.
 
