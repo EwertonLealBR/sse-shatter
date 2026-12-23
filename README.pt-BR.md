@@ -69,6 +69,25 @@ if (!result.ok) process.exitCode = 1;
 
 [O exemplo](examples/provider.mjs) entrega uma nova `Response` da API Fetch a cada chamada. Passe essa resposta ao leitor local, sem fazer requisições. Retorne o texto completo como string ou promessa. Se a resposta inteira já falhar, o teste para em `first: 'whole'`. Caso contrário, testa cada corte e informa a primeira falha e o total. A comparação considera só o texto final. Para conferir ordem, IDs e desconexões, use os testes de eventos abaixo.
 
+## Um evento JSON pode ocupar duas linhas de dados?
+
+Faça um corte logo depois de `data: {"a":1,\n`. A próxima leitura começa com `data: "b":2}\n\n`. Se o leitor confundir o fim do primeiro bloco com uma linha em branco, vai tentar interpretar metade de um objeto. O inverso também importa. Mesmo com o JSON completo, o [envio do evento SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation) exige uma linha em branco.
+
+Na cópia do repositório, rode `node --test case-studies/json-lines.test.mjs`. Para testar seu SDK, copie [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) para um projeto com sse-shatter 0.4.0 instalado. Aponte a segunda importação para o seu leitor local. Ele recebe uma nova `Response` da API Fetch a cada chamada e deve devolver um iterável síncrono ou assíncrono de objetos já decodificados. Pode também devolver uma promessa desse iterável.
+
+```js
+import { probeJsonLines } from './json-lines.mjs';
+import { readObjects } from './my-reader.mjs';
+
+const report = await probeJsonLines(response => readObjects(response));
+console.log(report);
+if (!report.ok) process.exitCode = 1;
+```
+
+As 230 verificações offline cobrem LF, CRLF e CR em bloco único, com um corte em cada posição possível e byte a byte. Para cada grupo com falhas, o relatório mostra o primeiro corte ou modo que falhou, o motivo e o total de falhas. Se o SDK entrega o último evento ao fim do fluxo de propósito, avalie `no-blank-line` separadamente de `multiline`.
+
+Na [reprodução com o SDK da Portkey](https://github.com/Portkey-AI/portkey-node-sdk/pull/291), a primeira exceção de `response => new Stream(response)` com LF ocorreu em `split:14`. O leitor original (`f750316`) divergiu em 67 cenários e a correção proposta (`e72c3dd`) passou nos 230. Esses números se referem a duas entradas sintéticas.
+
 ## A transmissão terminou com sucesso?
 
 Na raiz do repositório, rode `node --test test/completion.test.mjs`. As três respostas sintéticas contêm `ação`, mas nesta integração um `error` seguido de `message_stop` continua sendo uma falha. Só `end_turn` seguido de `message_stop` conclui a mensagem. O fim do fluxo após `content_block_stop` indica uma interrupção.

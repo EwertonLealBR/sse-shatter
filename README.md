@@ -69,6 +69,25 @@ if (!result.ok) process.exitCode = 1;
 
 [The probe](examples/provider.mjs) hands your reader a fresh Fetch `Response` on each call. Return the assembled text as a string or promise. Pass the response directly to your local reader, without making a network request. A bad whole response stops the test at `first: 'whole'`. Otherwise it runs every single cut and reports the first failure and total count. Only the final text is compared. Use the parser checks below for event order, IDs and disconnects.
 
+## Can one JSON event span two data lines?
+
+Cut right after `data: {"a":1,\n`. The next read starts with `data: "b":2}\n\n`. A reader that treats the end of the first chunk as a blank line tries to parse half an object. The reverse case matters too. Even a complete JSON object needs a blank line for [SSE dispatch](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation).
+
+Run `node --test case-studies/json-lines.test.mjs` in a checkout. To try your own SDK, copy [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) into a project with sse-shatter 0.4.0 installed. Point the second import at your local reader. It receives a fresh Fetch `Response` and should return an iterable or async iterable of decoded objects, optionally wrapped in a promise.
+
+```js
+import { probeJsonLines } from './json-lines.mjs';
+import { readObjects } from './my-reader.mjs';
+
+const report = await probeJsonLines(response => readObjects(response));
+console.log(report);
+if (!report.ok) process.exitCode = 1;
+```
+
+The 230 offline checks cover LF, CRLF and CR, each in one chunk, at every single cut and byte by byte. Each failing group reports the first layout, its reason and the total failures. If your SDK intentionally flushes at EOF, inspect `no-blank-line` separately from `multiline`.
+
+In the [Portkey SDK reproduction](https://github.com/Portkey-AI/portkey-node-sdk/pull/291), `response => new Stream(response)` first threw at `split:14` on LF. The original reader (`f750316`) differed in 67 layouts, and the proposed change (`e72c3dd`) passed all 230. These counts describe two synthetic inputs.
+
 ## Did the stream finish successfully?
 
 Run `node --test test/completion.test.mjs` from a checkout. All three synthetic responses contain `ação`, but in this bridge an `error` followed by `message_stop` is still a failure. Only `end_turn` followed by `message_stop` completes the message. EOF after `content_block_stop` means it was interrupted.
