@@ -1,9 +1,23 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { check, fixture, reference, replay } from 'sse-shatter';
 import parse from '../examples/streaming.mjs';
+
+test('the portable BOM cases keep one interpretation for all three-read layouts', async () => {
+  const cases = JSON.parse(readFileSync(new URL('../examples/bom-cases.json', import.meta.url)));
+  assert.equal(new Set(cases.map(c => c.id)).size, 6);
+  let checked = 0;
+  for (const { id, wire, data } of cases) {
+    assert.deepEqual(reference(wire).map(e => e.data), data, id);
+    const result = await check(parse, wire, { allPairs: true });
+    assert.equal(result.ok, true, id);
+    checked += result.checked;
+  }
+  assert.equal(checked, 2571);
+});
 
 test('empty read between CR and LF exposes a failure that every single cut misses', async () => {
   const input = 'data:a\r\ndata:b\n\n';
