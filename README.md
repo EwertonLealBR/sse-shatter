@@ -15,7 +15,7 @@ Move the cut from byte 52 to 53. The recovered letter changes without changing a
 With Node.js 20+ and an existing npm project, install the GitHub release as a dev dependency. No registry account needed.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.5.1/sse-shatter-0.5.1.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.6.0/sse-shatter-0.6.0.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -75,10 +75,10 @@ if (!result.ok) process.exitCode = 1;
 
 Cut right after `data: {"a":1,\n`. The next read starts with `data: "b":2}\n\n`. A reader that treats the end of the first chunk as a blank line tries to parse half an object. The reverse case matters too. Even a complete JSON object needs a blank line for [SSE dispatch](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation).
 
-Run `node --test case-studies/json-lines.test.mjs` in a checkout. To try your own SDK, copy [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) into a project with sse-shatter 0.5.1 installed. Point the second import at your local reader. It receives a fresh Fetch `Response` and should return an iterable or async iterable of decoded objects, optionally wrapped in a promise.
+Use Node.js 20+ and sse-shatter 0.6.0 or later. The package includes this helper and its TypeScript declarations. Point the second import at your SDK reader. It receives a fresh Fetch `Response` and should return an iterable or async iterable of decoded objects, optionally wrapped in a promise.
 
 ```js
-import { probeJsonLines } from './json-lines.mjs';
+import { probeJsonLines } from 'sse-shatter/json-lines';
 import { readObjects } from './my-reader.mjs';
 
 const report = await probeJsonLines(response => readObjects(response));
