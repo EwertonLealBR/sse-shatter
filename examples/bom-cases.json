@@ -1,0 +1,51 @@
+[
+  {
+    "id": "leading",
+    "wire": "\ufeffdata: A\n\ndata: B\n\n",
+    "data": [
+      "A",
+      "B"
+    ]
+  },
+  {
+    "id": "plain",
+    "wire": "data: A\n\ndata: B\n\ndata: C\n\n",
+    "data": [
+      "A",
+      "B",
+      "C"
+    ]
+  },
+  {
+    "id": "after-event",
+    "wire": "data: A\n\n\ufeffdata: B\n\ndata: C\n\n",
+    "data": [
+      "A",
+      "C"
+    ]
+  },
+  {
+    "id": "twice",
+    "wire": "\ufeff\ufeffdata: A\n\ndata: B\n\n",
+    "data": [
+      "B"
+    ]
+  },
+  {
+    "id": "in-value",
+    "wire": "data: A\n\ndata: \ufeffB\n\ndata: C\n\n",
+    "data": [
+      "A",
+      "\ufeffB",
+      "C"
+    ]
+  },
+  {
+    "id": "leading-and-later",
+    "wire": "\ufeffdata: A\n\n\ufeffdata: B\n\ndata: C\n\n",
+    "data": [
+      "A",
+      "C"
+    ]
+  }
+]

@@ -15,7 +15,7 @@ Move the cut from byte 52 to 53. The recovered letter changes without changing a
 With Node.js 20+ and an existing npm project, install the GitHub release as a dev dependency. No registry account needed.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.4.0/sse-shatter-0.4.0.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.5.0/sse-shatter-0.5.0.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -73,7 +73,7 @@ if (!result.ok) process.exitCode = 1;
 
 Cut right after `data: {"a":1,\n`. The next read starts with `data: "b":2}\n\n`. A reader that treats the end of the first chunk as a blank line tries to parse half an object. The reverse case matters too. Even a complete JSON object needs a blank line for [SSE dispatch](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation).
 
-Run `node --test case-studies/json-lines.test.mjs` in a checkout. To try your own SDK, copy [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) into a project with sse-shatter 0.4.0 installed. Point the second import at your local reader. It receives a fresh Fetch `Response` and should return an iterable or async iterable of decoded objects, optionally wrapped in a promise.
+Run `node --test case-studies/json-lines.test.mjs` in a checkout. To try your own SDK, copy [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) into a project with sse-shatter 0.5.0 installed. Point the second import at your local reader. It receives a fresh Fetch `Response` and should return an iterable or async iterable of decoded objects, optionally wrapped in a promise.
 
 ```js
 import { probeJsonLines } from './json-lines.mjs';
@@ -227,7 +227,7 @@ Isolation looks for the same diagnostic signature, including position when avail
 
 In the [regression test](test/pairs.test.js), a reader forgets a CR when an empty chunk arrives before the LF. Every single cut passes. With `pair:7,7`, it treats the LF as a blank line and splits one multiline event into two.
 
-From a source checkout, try the fixed reader on the same bytes. These options are newer than the 0.4.0 release.
+From a source checkout, try the fixed reader on the same bytes.
 
 ```js
 import { check, replay } from 'sse-shatter';
@@ -239,6 +239,25 @@ console.log(replay(wire, 'pair:7,7').map(chunk => chunk.length)); // [7, 0, 9]
 ```
 
 Use `node bin/cli.js check examples/streaming.mjs --all-pairs` for the built-in delta fixture. Run this sweep separately from seeds, trials, single cuts or an explicit case. For N bytes it tries (N + 1)(N + 2)/2 layouts, up to 13,041 adapter calls. An explicit `--case pair:A,B` also works with larger inputs up to the usual 65,536 bytes. Preserve empty chunks when replaying. This checks final events only.
+
+### Does a second byte order mark change the next event?
+
+Download [six UTF-8 cases](examples/bom-cases.json). [SSE removes a single leading BOM](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). In `after-event`, the marker after event A belongs to the next field name. That field is ignored. Splitting just before it must still give A and C. See [this Python SDK report](https://github.com/friendliai/friendli-python/issues/116#issuecomment-7993404194).
+
+Run the following in Python with your own `read(chunks)` returning a list of event data strings. Start a fresh reader per call, feed all three byte strings in order, then signal EOF. The six cases cover 2,571 layouts. No Node install is required.
+
+```python
+import json
+from pathlib import Path
+
+for case in json.loads(Path("bom-cases.json").read_text(encoding="utf-8")):
+    wire = case["wire"].encode("utf-8")
+    for a in range(len(wire) + 1):
+        for b in range(a, len(wire) + 1):
+            chunks = [wire[:a], wire[a:b], wire[b:]]
+            if read(chunks) != case["data"]:
+                raise AssertionError((case["id"], a, b))
+```
 
 ### Supply synthetic data
 
