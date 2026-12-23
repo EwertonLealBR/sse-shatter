@@ -17,7 +17,7 @@ Select **Download JSON** in the [online lab](https://ewertonlealbr.github.io/sse
 With Node.js 20+ and an existing npm project, install the GitHub release as a dev dependency. No registry account needed.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.6.0/sse-shatter-0.6.0.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.0/sse-shatter-0.7.0.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -121,7 +121,19 @@ Return a promise from `read({ stream, onChunk })` that settles after consuming t
 
 [Download the fixtures](examples/text-cases.json). A reader can decode every byte correctly and still drop a whole event if it only looks for `data: ` with a space. Try `chat.compact`, which has no space, and `chat.one-lf`, which has no terminating blank line.
 
-Run either example from the project root. Both use the same file.
+If your reader only handles Chat Completions, run just the 20 chat cases. With Node.js 20+ and sse-shatter 0.7.0 installed, save this as `check.mjs` and run `node check.mjs`.
+
+```js
+import { checkText, readExample } from 'sse-shatter/text';
+
+const report = await checkText(readExample, 'chat');
+if (report.failed) throw new Error(JSON.stringify(report.first));
+console.log(report.checked); // 1495
+```
+
+Replace `readExample` with your own sync or async function that accepts `(format, chunks)`. Return the individual text deltas in order. Use `'messages'` for the 14 Messages cases (1,501 checks). If a test fails, the report identifies the case and byte plan without printing your text. The helper loads fixtures from disk in Node.
+
+In a checkout, both commands below also accept `chat`, `messages` or a single case ID. The CLI prints a summary. Omit the selector to run all 34 cases.
 
 ```sh
 node examples/check-text.mjs
@@ -130,13 +142,13 @@ python -I -B examples/check_text.py
 
 Expect `{"checked":2996,"failed":0}`. Add `--broken chat.utf8` to either command for a deliberate failure. Of 74 single cuts, eight split a character. Reading byte by byte fails too. The whole buffer passes. These are synthetic cases, not a production error rate.
 
-Run either command with `chat.u2028` and then `chat.u2028-escaped`. Both must return the same two deltas. If only the escaped case passes, check how you split lines. Python’s `str.splitlines()` also splits on U+2028, U+2029 and U+0085 inside a JSON string. [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) uses only CR, LF or CRLF. Try the same pairs with `chat.u2029` and `chat.u0085`.
+Run either command with `chat.u2028` and then `chat.u2028-escaped`. Your reader should emit the same two deltas in both cases. If only the escaped case passes, check how you split lines. Python’s `str.splitlines()` also splits on U+2028, U+2029 and U+0085 inside a JSON string. [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) uses only CR, LF or CRLF. Try the same pairs with `chat.u2029` and `chat.u0085`.
 
 - Encode each `wire` as UTF-8, preserving all line endings and U+FEFF characters. Start a fresh reader for each run. Feed it all bytes at once, one byte at a time, then as two chunks at each interior byte offset.
 - Pass the `format` (`chat` or `messages`) and chunks to your reader. Compare the ordered list of emitted text fragments with `deltas`, including the empty list. In [JavaScript](examples/check-text.mjs), call `await checkText(read, 'chat.compact')`. In [Python 3.10+](examples/check_text.py), call `check_text(read, 'chat.compact')`. Omit the ID to run all cases.
 - These are minimal [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events/) and [Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) fragments for framing tests. An SDK may require additional lifecycle events. The expected text follows [SSE dispatch rules](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). Remove one leading BOM, join consecutive data fields with LF and discard an unfinished event at EOF. An application may separately report a truncated response.
 
-The included Node readers handle the leading BOM explicitly to avoid [a split decoding issue](https://github.com/nodejs/node/issues/67561). `double-bom` and `embedded-bom` check that a second or internal U+FEFF survives decoding.
+The included Node readers handle the leading BOM explicitly to avoid [a split decoding issue](https://github.com/nodejs/node/issues/67561). `double-bom` and `embedded-bom` check that a second or internal U+FEFF survives decoding. If only `double-bom` fails, check whether both the decoder and the SSE parser strip the first BOM. If the parser already does this, preserve the BOM in the decoder with `new TextDecoder("utf-8", { ignoreBOM: true })`.
 
 ## Test a real SSE library
 
@@ -145,7 +157,10 @@ The [optional eventsource-parser adapter](examples/eventsource-parser.mjs) prese
 ```sh
 npm install --ignore-scripts --no-save --no-package-lock eventsource-parser@4.1.3
 node bin/cli.js check examples/eventsource-parser.mjs --events --fixture delta --all-cuts
+node examples/check-eventsource-text.mjs
 ```
+
+The [second script](examples/check-eventsource-text.mjs) checks the decoded text against both formats, including split and double BOMs. Expect zero failures for each.
 
 The delta fixture runs 291 checks. Repeat with `tool`, `edges`, `cutoff` and `malformed` for 1,157 checks in total. Only this example needs the external library. An SSE event can carry invalid JSON without breaking the transport.
 

@@ -49,7 +49,7 @@ def check_text(read, case_id=None):
     cases = json.loads(Path(__file__).with_name("text-cases.json").read_text(encoding="utf-8"))
     report = {"checked": 0, "failed": 0}
     for case in cases:
-        if case_id is not None and case["id"] != case_id:
+        if case_id is not None and case_id not in (case["format"], case["id"]):
             continue
         for plan, chunks in plans(case["wire"].encode("utf-8")):
             report["checked"] += 1
@@ -74,7 +74,7 @@ def broken(format_name, chunks):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--broken", action="store_true", help="demonstrate per-chunk decoding")
-    parser.add_argument("case_id", nargs="?")
+    parser.add_argument("case_id", nargs="?", help="chat, messages or one case ID")
     args = parser.parse_args()
     try:
         result = check_text(broken if args.broken else read_example, args.case_id)

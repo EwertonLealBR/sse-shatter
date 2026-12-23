@@ -5,7 +5,8 @@ import { createParser } from 'eventsource-parser';
 export default function parse(chunks) {
   let id = '';
   const events = [];
-  const reader = new TextDecoder();
+  // The parser strips one leading BOM. Preserve it here so a second survives.
+  const reader = new TextDecoder('utf-8', { ignoreBOM: true });
   const parser = createParser({
     // An ID-only block also changes the last event ID. It persists across
     // blocks until a new value, including the empty string, replaces it.
@@ -18,9 +19,12 @@ export default function parse(chunks) {
   });
 
   for (const chunk of chunks) {
-    parser.feed(reader.decode(chunk, { stream: true }));
+    // A partial code point can produce no text before the first real input.
+    const text = reader.decode(chunk, { stream: true });
+    if (text) parser.feed(text);
   }
-  parser.feed(reader.decode());
+  const tail = reader.decode();
+  if (tail) parser.feed(tail);
   parser.reset({ consume: true });
   return events;
 }
