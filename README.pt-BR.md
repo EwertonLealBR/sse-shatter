@@ -15,11 +15,13 @@ Mova o corte do byte 52 para o 53 e veja o “ç” voltar. Compartilhe o endere
 Com Node.js 20+ e um projeto npm existente, instale a versão do GitHub como dependência de desenvolvimento. Não precisa de conta no registro.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.5.0/sse-shatter-0.5.0.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.5.1/sse-shatter-0.5.1.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
 O resultado esperado é `2`, um fragmento por byte UTF-8. Use [probe](#confira-o-texto-que-chega-ao-aplicativo) para conferir o texto final ou [probeDelivery](#o-primeiro-evento-chega-antes-da-próxima-leitura) para conferir quando cada evento chega. Os dois estão disponíveis em `sse-shatter/probes` com declarações de tipos para TypeScript. Funcionam offline com o seu leitor local. Os exemplos de linha de comando abaixo usam uma cópia do repositório.
+
+**TypeScript e Fetch.** Cada fragmento tem sua própria cópia dos bytes. Passe o fragmento diretamente para `new Response(chunk)` ou `new Blob([chunk])`, mesmo quando a entrada usa memória compartilhada. Para testar a decodificação entre leituras, entregue os fragmentos em ordem ao mesmo leitor. Juntá-los antes esconde o corte que você quer testar.
 
 ## Reproduza a perda de um caractere
 
@@ -73,7 +75,7 @@ if (!result.ok) process.exitCode = 1;
 
 Faça um corte logo depois de `data: {"a":1,\n`. A próxima leitura começa com `data: "b":2}\n\n`. Se o leitor confundir o fim do primeiro bloco com uma linha em branco, vai tentar interpretar metade de um objeto. O inverso também importa. Mesmo com o JSON completo, o [envio do evento SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation) exige uma linha em branco.
 
-Na cópia do repositório, rode `node --test case-studies/json-lines.test.mjs`. Para testar seu SDK, copie [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) para um projeto com sse-shatter 0.5.0 instalado. Aponte a segunda importação para o seu leitor local. Ele recebe uma nova `Response` da API Fetch a cada chamada e deve devolver um iterável síncrono ou assíncrono de objetos já decodificados. Pode também devolver uma promessa desse iterável.
+Na cópia do repositório, rode `node --test case-studies/json-lines.test.mjs`. Para testar seu SDK, copie [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) para um projeto com sse-shatter 0.5.1 instalado. Aponte a segunda importação para o seu leitor local. Ele recebe uma nova `Response` da API Fetch a cada chamada e deve devolver um iterável síncrono ou assíncrono de objetos já decodificados. Pode também devolver uma promessa desse iterável.
 
 ```js
 import { probeJsonLines } from './json-lines.mjs';
