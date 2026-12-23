@@ -260,6 +260,22 @@ python3 -I -B -m unittest discover -s test -p 'test_python_replay.py' -v
 
 On Windows, substitute `python` for `python3`. The test covers adjacent cuts, a mislabeled offset and a truncated final character. This example checks a synthetic boundary and does not authenticate arbitrary stream contents.
 
+### Replay a disconnect in Go
+
+How many events should a reader return when the second JSON object is complete but the stream ends before the blank line? Run the [Go test](examples/replay_test.go) from a checkout with Node.js 20+ and Go 1.20+.
+
+```sh
+go test -v examples/replay_test.go
+```
+
+| Plan on the synthetic `delta` fixture | Expected data events |
+|---|---|
+| `prefix:122@split:52` | Only the first |
+| `prefix:124@split:52` | Both JSON events |
+| `split:52` or `byte` | Both JSON events and `[DONE]` |
+
+The extra two bytes are the CRLF that dispatches the second event. The test calls `emit`, decodes each base64 chunk into a separate byte slice and feeds them to `io.MultiReader`. A large read still stops inside `ç` at byte 52. Replace `readData` with your own reader returning the raw data strings. The sample handles just this fixture, including the LF between the two data fields of the second event.
+
 ### Interpret the report
 
 Exit codes are `0` for success, `1` for a mismatch or adapter failure and `2` for usage, input or module-loading errors. Reports use zero-based `index` and `offset`. `value` means a string differs, `count` means event totals differ, `adapter-shape` means an invalid return type and `adapter-threw` covers exceptions or rejected promises. `--json` applies to completed checks. Usage errors go to stderr.
