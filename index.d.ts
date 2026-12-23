@@ -1,5 +1,6 @@
 export type Input = string | Uint8Array;
 export type Plan = 'whole' | 'byte' | 'utf8' | 'crlf' |
+  `pair:${number},${number}` |
   `seed:${number}` | `split:${number}` | `prefix:${number}` | `prefix:${number}@split:${number}`;
 export type Fixture = 'delta' | 'tool' | 'edges' | 'cutoff' | 'malformed';
 export interface SSEEvent {
@@ -10,8 +11,9 @@ export interface SSEEvent {
 export type Adapter<T = string> =
   (chunks: Uint8Array[]) => readonly T[] | PromiseLike<readonly T[]>;
 export type Options = { isolate?: boolean } & (
-  | { only: Plan; seed?: never; trials?: never; allCuts?: never }
-  | { only?: never; seed?: number; trials?: number; allCuts?: boolean }
+  | { only: Plan; seed?: never; trials?: never; allCuts?: never; allPairs?: never }
+  | { only?: never; seed?: number; trials?: number; allCuts?: boolean; allPairs?: false }
+  | { only?: never; seed?: never; trials?: never; allCuts?: never; allPairs: boolean }
 );
 export type Result =
   | { ok: true; checked: number }

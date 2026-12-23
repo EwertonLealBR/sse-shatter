@@ -18,7 +18,7 @@ Never attach real model traffic, authorization headers, keys, customer content o
 
 ## Useful contributions
 
-* **Two-boundary failures.** Construct a reader that fails only when two specific cuts occur together. Propose a bounded pair search with exact replay syntax. Demonstrate its cost and keep the single-cut output compatible.
+* **Two-boundary failures.** The [pair tests](test/pairs.test.js) cover an empty read between CR and LF. If your reader fails only with three nonempty chunks, include a synthetic input and the exact `pair:A,B` that fails. Check whether either cut alone also fails.
 * **Incremental delivery.** The [delivery example](examples/delivery.mjs) assumes sequential reads. If your SDK reads ahead, share a synthetic case that distinguishes a bounded read-ahead from buffering until EOF. Describe when the first callback should run and how to test it without a wall-clock threshold.
 * **Another language.** The [Go example](examples/replay_test.go) checks both sides of a disconnect. Can you reproduce it in Rust using the JSON produced by `emit`? Keep the original chunk boundaries and include the expected events. Avoid new runtime dependencies in the Node package.
 * **Field behavior.** Add a minimal regression for a behavior that differs across readers. Cite the [HTML event interpretation rules](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation) and explain the difference between framing and JSON validity.

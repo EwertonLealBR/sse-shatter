@@ -5,15 +5,18 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { check, fixture, fixtures, replay } from '../index.js';
 import { MAX_BYTES } from '../src/reference.js';
+import { MAX_PAIR_BYTES } from '../src/replay.js';
 
 const help = [
   'sse-shatter check <trusted-adapter.mjs> [options]',
   'sse-shatter emit --case <plan> [--fixture <name> | --file <path>]',
   '',
   'Input: --fixture ' + fixtures.join('|') + ' (default delta) or --file <path>',
-  'Plans: --case whole|byte|utf8|crlf|split:N|prefix:N|prefix:N@split:K|seed:N',
+  'Plans: --case whole|byte|utf8|crlf|split:N|pair:A,B|prefix:N|prefix:N@split:K|seed:N',
+  '  pair:A,B makes three reads, including empty reads (0 <= A <= B <= input length).',
   '  prefix:N@split:K reads K bytes, then N-K bytes, then EOF (0 < K < N < input length).',
   'Check: --seed N --trials N --all-cuts --events --isolate --json',
+  '  --all-pairs replaces other generators. Try every ordered pair up to ' + MAX_PAIR_BYTES + ' input bytes.',
   '',
   'check runs your local adapter with full Node.js privileges.',
   'emit writes the actual stream bytes as base64 to stdout.',
@@ -61,6 +64,7 @@ async function main() {
       seed: { type: 'string' },
       trials: { type: 'string' },
       'all-cuts': { type: 'boolean' },
+      'all-pairs': { type: 'boolean' },
       events: { type: 'boolean' },
       isolate: { type: 'boolean' },
       json: { type: 'boolean' },
@@ -99,7 +103,15 @@ async function main() {
   }
 
   const config = { events: values.events ?? false, isolate: values.isolate ?? false };
-  if (values.case !== undefined) {
+  if (values['all-pairs']) {
+    if (options.some(name => ['case', 'all-cuts', 'seed', 'trials'].includes(name))) {
+      return reject('Use --all-pairs without another plan or generator');
+    }
+    if (Buffer.byteLength(input) > MAX_PAIR_BYTES) {
+      return reject('--all-pairs requires at most ' + MAX_PAIR_BYTES + ' bytes');
+    }
+    config.allPairs = true;
+  } else if (values.case !== undefined) {
     if (values['all-cuts'] || values.seed !== undefined || values.trials !== undefined) {
       return reject('Use --case alone or choose a generator');
     }
