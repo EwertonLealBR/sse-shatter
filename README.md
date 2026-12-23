@@ -115,7 +115,9 @@ if (!result.ok) process.exitCode = 1;
 
 Return a promise from `read({ stream, onChunk })` that settles after consuming the stream. Call `onChunk` with each parsed JSON object. [The probe](examples/delivery.mjs) reports the callback count before each pull, including the pull that closes the stream. Expect `beforePull: [0, 1, 2]`. A buffered reader can give `[0, 0, 0]` with `received: 2`. This checks order without timers. Readers that prefetch, tee or batch callbacks need a different contract.
 
-## Replay 28 text cases in any language
+<a id="replay-28-text-cases-in-any-language"></a>
+
+## Replay text cases in any language
 
 [Download the fixtures](examples/text-cases.json). A reader can decode every byte correctly and still drop a whole event if it only looks for `data: ` with a space. Try `chat.compact`, which has no space, and `chat.one-lf`, which has no terminating blank line.
 
@@ -126,7 +128,9 @@ node examples/check-text.mjs
 python -I -B examples/check_text.py
 ```
 
-Expect `{"checked":2394,"failed":0}`. Add `--broken chat.utf8` to either command for a deliberate failure. Of 74 single cuts, eight split a character. Reading byte by byte fails too. The whole buffer passes. These are synthetic cases, not a production error rate.
+Expect `{"checked":2996,"failed":0}`. Add `--broken chat.utf8` to either command for a deliberate failure. Of 74 single cuts, eight split a character. Reading byte by byte fails too. The whole buffer passes. These are synthetic cases, not a production error rate.
+
+Run either command with `chat.u2028` and then `chat.u2028-escaped`. Both must return the same two deltas. If only the escaped case passes, check how you split lines. Python’s `str.splitlines()` also splits on U+2028, U+2029 and U+0085 inside a JSON string. [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) uses only CR, LF or CRLF. Try the same pairs with `chat.u2029` and `chat.u0085`.
 
 - Encode each `wire` as UTF-8, preserving all line endings and U+FEFF characters. Start a fresh reader for each run. Feed it all bytes at once, one byte at a time, then as two chunks at each interior byte offset.
 - Pass the `format` (`chat` or `messages`) and chunks to your reader. Compare the ordered list of emitted text fragments with `deltas`, including the empty list. In [JavaScript](examples/check-text.mjs), call `await checkText(read, 'chat.compact')`. In [Python 3.10+](examples/check_text.py), call `check_text(read, 'chat.compact')`. Omit the ID to run all cases.
