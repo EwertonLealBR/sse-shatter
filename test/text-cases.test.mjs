@@ -12,8 +12,8 @@ const cli = fileURLToPath(new URL('../examples/check-text.mjs', import.meta.url)
 const total = cases.reduce((n, c) => n + Buffer.byteLength(c.wire) + 1, 0);
 
 test('the portable cases have distinct IDs and match whole-buffer framing', () => {
-  assert.equal(new Set(cases.map(c => c.id)).size, 28);
-  assert.equal(cases.length, 28);
+  assert.equal(new Set(cases.map(c => c.id)).size, 34);
+  assert.equal(cases.length, 34);
   for (const { id, format, wire, deltas } of cases) {
     assert.ok(id.startsWith(format + '.'));
     const events = reference(wire);
@@ -25,10 +25,24 @@ test('the portable cases have distinct IDs and match whole-buffer framing', () =
 });
 
 test('one whole read, one byte at a time, and every two-chunk split', async () => {
-  assert.equal(total, 2394);
+  assert.equal(total, 2996);
   assert.deepEqual(await checkText(readExample), { checked: total, failed: 0 });
   assert.deepEqual(await checkText(async (...args) => readExample(...args), 'messages.utf8'),
     { checked: 108, failed: 0 });
+});
+
+test('literal Unicode separators and their JSON escapes deliver the same two deltas', () => {
+  for (const hex of ['2028', '2029', '0085']) {
+    const id = 'chat.u' + hex;
+    const literal = cases.find(c => c.id === id);
+    const escaped = cases.find(c => c.id === id + '-escaped');
+    assert.ok(literal && escaped, id);
+    const char = String.fromCodePoint(parseInt(hex, 16));
+    assert.ok(literal.wire.includes(char));
+    assert.equal(literal.wire.replace(char, '\\u' + hex), escaped.wire);
+    assert.deepEqual(literal.deltas, ['A' + char + 'B', 'C']);
+    assert.deepEqual(escaped.deltas, literal.deltas);
+  }
 });
 
 test('Web Streams keeps the second BOM, including when the first one is split', async () => {

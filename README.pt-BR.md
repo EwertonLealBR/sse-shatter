@@ -115,7 +115,9 @@ if (!result.ok) process.exitCode = 1;
 
 A função `read({ stream, onChunk })` deve retornar uma promessa que se conclui depois de consumir o fluxo. Chame `onChunk` com cada objeto JSON interpretado. [O exemplo](examples/delivery.mjs) registra quantas chamadas ocorreram antes de cada pedido de dados, incluindo o que encerra o fluxo. O esperado é `beforePull: [0, 1, 2]`. Um leitor que espera o fim pode retornar `[0, 0, 0]` com `received: 2`. O teste verifica a ordem sem usar cronômetros. Leitores que antecipam leituras, duplicam o fluxo ou agrupam respostas precisam de outro critério.
 
-## Reproduza 28 casos de texto em qualquer linguagem
+<a id="reproduza-28-casos-de-texto-em-qualquer-linguagem"></a>
+
+## Reproduza casos de texto em qualquer linguagem
 
 [Baixe as amostras](examples/text-cases.json). Um leitor pode decodificar todos os bytes corretamente e ainda perder um evento inteiro se procurar apenas `data: ` com espaço. Experimente `chat.compact`, sem espaço, e `chat.one-lf`, sem a linha vazia final.
 
@@ -126,7 +128,9 @@ node examples/check-text.mjs
 python -I -B examples/check_text.py
 ```
 
-O resultado esperado é `{"checked":2394,"failed":0}`. Acrescente `--broken chat.utf8` a qualquer comando para provocar uma falha. Dos 74 cortes individuais, oito separam partes de um caractere. A leitura byte a byte também falha. A leitura integral passa. Os casos são fictícios e não medem a taxa de erro em produção.
+O resultado esperado é `{"checked":2996,"failed":0}`. Acrescente `--broken chat.utf8` a qualquer comando para provocar uma falha. Dos 74 cortes individuais, oito separam partes de um caractere. A leitura byte a byte também falha. A leitura integral passa. Os casos são fictícios e não medem a taxa de erro em produção.
+
+Acrescente `chat.u2028` a um dos comandos e depois experimente `chat.u2028-escaped`. Os dois casos devem entregar os mesmos dois trechos. Se só o segundo passar, confira a separação das linhas. Em Python, `str.splitlines()` também separa o texto em U+2028, U+2029 e U+0085 dentro de uma string JSON. O [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) usa apenas CR, LF ou CRLF. Repita a comparação com `chat.u2029` e `chat.u0085`.
 
 - Codifique cada `wire` em UTF-8, preservando todas as quebras de linha e ocorrências de U+FEFF. Reinicie o leitor a cada teste. Envie tudo de uma vez, um byte por vez e depois em dois blocos para cada posição de corte entre bytes.
 - Passe o campo `format` (`chat` ou `messages`) e os blocos ao seu leitor. Compare a lista ordenada de fragmentos de texto emitidos com `deltas`, inclusive quando ela estiver vazia. Em [JavaScript](examples/check-text.mjs), chame `await checkText(read, 'chat.compact')`. Em [Python 3.10+](examples/check_text.py), use `check_text(read, 'chat.compact')`. Omita o identificador para testar tudo.

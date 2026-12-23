@@ -73,7 +73,20 @@ class PortableTextCases(unittest.TestCase):
     def test_portable_cases(self):
         result = self.probe()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout), {"checked": 2394, "failed": 0})
+        self.assertEqual(json.loads(result.stdout), {"checked": 2996, "failed": 0})
+
+    def test_splitlines_breaks_only_the_literal_wire(self):
+        cases = json.loads((ROOT / "examples/text-cases.json").read_bytes())
+        by_id = {case["id"]: case for case in cases}
+        for code in ("2028", "2029", "0085"):
+            with self.subTest(code=code):
+                literal = by_id["chat.u" + code]["wire"]
+                escaped = by_id["chat.u" + code + "-escaped"]["wire"]
+                # A line-based JSON reader will see a truncated first payload.
+                with self.assertRaises(json.JSONDecodeError):
+                    json.loads(literal.splitlines()[0].removeprefix("data: "))
+                first = json.loads(escaped.splitlines()[0].removeprefix("data: "))
+                self.assertEqual(first["choices"][0]["delta"]["content"], "A" + chr(int(code, 16)) + "B")
 
     def test_broken_reader(self):
         for name, count in [("chat.utf8", 76), ("messages.utf8", 108)]:
