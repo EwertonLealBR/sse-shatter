@@ -199,6 +199,7 @@ Use `npm test` para conferir a biblioteca e a interface de linha de comando. Rod
 | `byte` | Um byte de cada vez |
 | `seed:N` | Fragmentos reproduzíveis de 1 a 32 bytes, com possível sobra menor no fim |
 | `split:N` | Dois fragmentos separados após N bytes, 0 < N < tamanho em bytes |
+| `pair:A,B` | Três leituras até os bytes A, B e o fim. 0 ≤ A ≤ B ≤ tamanho em bytes. Cortes iguais mantêm uma leitura vazia. |
 | `prefix:N` | Apenas os N primeiros bytes, 0 ≤ N < tamanho em bytes, seguidos do fim do fluxo |
 | `prefix:N@split:K` | Duas leituras e fim do fluxo. Leia K bytes e depois N−K bytes, com 0 < K < N < tamanho em bytes. |
 
@@ -211,15 +212,33 @@ node bin/cli.js emit --fixture delta --case prefix:117@split:52
 
 | Terminal | Biblioteca | Comportamento |
 | --- | --- | --- |
-| `--case split:52` | `only: 'split:52'` | Executa um único plano. Omita seed, trials e allCuts. |
+| `--case split:52` | `only: 'split:52'` | Executa um único plano. Omita seed, trials, allCuts e allPairs. |
 | `--seed N` | `seed: N` | Primeira semente inteira sem sinal de 32 bits. As seguintes avançam de um em um e reiniciam em zero após o limite. |
 | `--trials N` | `trials: N` | Faz de 0 a 256 execuções com semente além dos quatro planos básicos |
 | `--all-cuts` | `allCuts: true` | Acrescenta cada corte isolado e cada prefixo mais curto, inclusive o vazio |
+| `--all-pairs` | `allPairs: true` | Substitui a série padrão por todos os pares de cortes, incluindo as extremidades (até 160 bytes) |
 | `--isolate` | `isolate: true` | Testa isoladamente até 64 cortes do plano que falhou com vários fragmentos |
 | `--events` | `events: true` | Compara também nomes de eventos e IDs persistentes |
 | `--json` | objeto de resultado | Gera um relatório em JSON por verificação concluída |
 
 O isolamento procura o mesmo diagnóstico, inclusive a posição quando disponível. Isso não comprova a causa nem testa todas as combinações de fragmentos. Em caso de exceção, só a categoria é comparada para evitar expor a mensagem. Se nenhum corte se repetir isoladamente, use o plano original. Mantenha a mesma versão, os mesmos bytes, o adaptador e o modo de comparação.
+
+### Uma leitura vazia pode transformar um evento em dois?
+
+No [teste de regressão](test/pairs.test.js), o leitor esquece o CR quando recebe um trecho vazio antes do LF. Todos os cortes isolados passam. Com `pair:7,7`, ele interpreta o LF como uma linha em branco e divide em dois um evento de várias linhas.
+
+Na pasta do código-fonte atual, teste o leitor correto com os mesmos bytes. Essas opções surgiram depois da versão 0.4.0.
+
+```js
+import { check, replay } from 'sse-shatter';
+import parse from './examples/streaming.mjs';
+
+const wire = 'data:a\r\ndata:b\n\n';
+console.log(await check(parse, wire, { allPairs: true })); // { ok: true, checked: 153 }
+console.log(replay(wire, 'pair:7,7').map(chunk => chunk.length)); // [7, 0, 9]
+```
+
+Rode `node bin/cli.js check examples/streaming.mjs --all-pairs` para testar a amostra delta. Use essa opção separada das sementes, tentativas, cortes isolados ou de um caso específico. Para N bytes, há (N + 1)(N + 2)/2 combinações, até 13.041 chamadas ao adaptador. Um caso explícito `--case pair:A,B` também funciona com entradas maiores, até o limite habitual de 65.536 bytes. Preserve os trechos vazios na reprodução. A verificação compara apenas os eventos finais.
 
 ### Amostras sintéticas
 

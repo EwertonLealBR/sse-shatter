@@ -199,6 +199,7 @@ Run `npm test` to verify the library and CLI. Run `node examples/ci.mjs` to chec
 | `byte` | One byte at a time |
 | `seed:N` | Repeatable 1–32 byte chunks, last chunk may be shorter |
 | `split:N` | Two chunks separated after N bytes, 0 < N < byte length |
+| `pair:A,B` | Three reads ending at byte offsets A, B and the end. 0 ≤ A ≤ B ≤ byte length. Equal offsets keep an empty read. |
 | `prefix:N` | Only the first N bytes, 0 ≤ N < byte length, then EOF |
 | `prefix:N@split:K` | Two reads, then EOF. Read K bytes and then N−K bytes, with 0 < K < N < byte length. |
 
@@ -211,15 +212,33 @@ node bin/cli.js emit --fixture delta --case prefix:117@split:52
 
 | CLI | Library | Behavior |
 | --- | --- | --- |
-| `--case split:52` | `only: 'split:52'` | Run exactly one plan. Omit seed, trials and allCuts. |
+| `--case split:52` | `only: 'split:52'` | Run exactly one plan. Omit seed, trials, allCuts and allPairs. |
 | `--seed N` | `seed: N` | First unsigned 32-bit seed, subsequent seeds increment with wraparound |
 | `--trials N` | `trials: N` | 0–256 seeded runs in addition to the four basic plans |
 | `--all-cuts` | `allCuts: true` | Add every single split and every shorter prefix, including zero |
+| `--all-pairs` | `allPairs: true` | Replace the default suite with all pairs of byte offsets, including the ends (160 bytes max) |
 | `--isolate` | `isolate: true` | Try up to 64 individual boundaries from a failing multi-cut plan |
 | `--events` | `events: true` | Also compare event names and persistent IDs |
 | `--json` | result object | One machine-readable report for a completed check |
 
 Isolation looks for the same diagnostic signature, including position when available. It cannot prove a root cause or find every combination of cuts. For a thrown exception, only the category survives redaction. If no single cut matches, replay the original case. Keep the same package version, input bytes, adapter and event mode.
+
+### Can an empty read turn one event into two?
+
+In the [regression test](test/pairs.test.js), a reader forgets a CR when an empty chunk arrives before the LF. Every single cut passes. With `pair:7,7`, it treats the LF as a blank line and splits one multiline event into two.
+
+From a source checkout, try the fixed reader on the same bytes. These options are newer than the 0.4.0 release.
+
+```js
+import { check, replay } from 'sse-shatter';
+import parse from './examples/streaming.mjs';
+
+const wire = 'data:a\r\ndata:b\n\n';
+console.log(await check(parse, wire, { allPairs: true })); // { ok: true, checked: 153 }
+console.log(replay(wire, 'pair:7,7').map(chunk => chunk.length)); // [7, 0, 9]
+```
+
+Use `node bin/cli.js check examples/streaming.mjs --all-pairs` for the built-in delta fixture. Run this sweep separately from seeds, trials, single cuts or an explicit case. For N bytes it tries (N + 1)(N + 2)/2 layouts, up to 13,041 adapter calls. An explicit `--case pair:A,B` also works with larger inputs up to the usual 65,536 bytes. Preserve empty chunks when replaying. This checks final events only.
 
 ### Supply synthetic data
 
