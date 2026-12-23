@@ -1,6 +1,7 @@
 """Offline SSE text cases. Python 3.10+, standard library only."""
 import argparse
 import codecs
+import inspect
 import json
 from pathlib import Path
 import re
@@ -43,26 +44,51 @@ def plans(raw):
         yield f"split:{i}", [raw[:i], raw[i:]]
 
 
-def check_text(read, case_id=None):
+def _runs(read, case_id):
     if not callable(read):
         raise TypeError("Expected a text delta reader")
     cases = json.loads(Path(__file__).with_name("text-cases.json").read_text(encoding="utf-8"))
-    report = {"checked": 0, "failed": 0}
-    for case in cases:
-        if case_id is not None and case_id not in (case["format"], case["id"]):
-            continue
-        for plan, chunks in plans(case["wire"].encode("utf-8")):
-            report["checked"] += 1
-            try:
-                if read(case["format"], chunks) == case["deltas"]:
-                    continue
-                reason = "deltas"
-            except Exception:
-                reason = "reader-threw"
-            report["failed"] += 1
-            report.setdefault("first", {"id": case["id"], "plan": plan, "reason": reason})
-    if not report["checked"]:
+    if case_id is not None:
+        cases = [case for case in cases if case_id in (case["format"], case["id"])]
+    if not cases:
         raise ValueError("Unknown text case")
+    for case in cases:
+        for plan, chunks in plans(case["wire"].encode("utf-8")):
+            yield case, plan, chunks
+
+
+def _failure(report, case, plan, reason):
+    report["failed"] += 1
+    report.setdefault("first", {"id": case["id"], "plan": plan, "reason": reason})
+
+
+def check_text(read, case_id=None):
+    report = {"checked": 0, "failed": 0}
+    for case, plan, chunks in _runs(read, case_id):
+        report["checked"] += 1
+        try:
+            if read(case["format"], chunks) != case["deltas"]:
+                _failure(report, case, plan, "deltas")
+        except Exception:
+            _failure(report, case, plan, "reader-threw")
+    return report
+
+
+async def check_text_async(read, case_id=None):
+    """Run one plan at a time. Await a list or collect an async stream of deltas."""
+    report = {"checked": 0, "failed": 0}
+    for case, plan, chunks in _runs(read, case_id):
+        report["checked"] += 1
+        try:
+            result = read(case["format"], chunks)
+            if inspect.isawaitable(result):
+                result = await result
+            if hasattr(result, "__aiter__"):
+                result = [delta async for delta in result]
+            if result != case["deltas"]:
+                _failure(report, case, plan, "deltas")
+        except Exception:
+            _failure(report, case, plan, "reader-threw")
     return report
 
 
