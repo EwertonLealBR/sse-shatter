@@ -212,5 +212,59 @@
     "deltas": [
       "á"
     ]
+  },
+  {
+    "id": "chat.u2028",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"A\u2028B\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"C\"}}]}\n\n",
+    "deltas": [
+      "A\u2028B",
+      "C"
+    ]
+  },
+  {
+    "id": "chat.u2028-escaped",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"A\\u2028B\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"C\"}}]}\n\n",
+    "deltas": [
+      "A\u2028B",
+      "C"
+    ]
+  },
+  {
+    "id": "chat.u2029",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"A\u2029B\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"C\"}}]}\n\n",
+    "deltas": [
+      "A\u2029B",
+      "C"
+    ]
+  },
+  {
+    "id": "chat.u2029-escaped",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"A\\u2029B\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"C\"}}]}\n\n",
+    "deltas": [
+      "A\u2029B",
+      "C"
+    ]
+  },
+  {
+    "id": "chat.u0085",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"A\u0085B\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"C\"}}]}\n\n",
+    "deltas": [
+      "A\u0085B",
+      "C"
+    ]
+  },
+  {
+    "id": "chat.u0085-escaped",
+    "format": "chat",
+    "wire": "data: {\"choices\":[{\"delta\":{\"content\":\"A\\u0085B\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"C\"}}]}\n\n",
+    "deltas": [
+      "A\u0085B",
+      "C"
+    ]
   }
 ]
