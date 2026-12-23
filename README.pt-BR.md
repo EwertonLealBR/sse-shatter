@@ -10,6 +10,8 @@ Descubra em qual byte seu leitor de Server-Sent Events perde texto. Passe a mesm
 
 Mova o corte do byte 52 para o 53 e veja o “ç” voltar. Compartilhe o endereço para reproduzir o mesmo corte ou abra [docs/index.html](docs/index.html) sem internet.
 
+Selecione **Baixar JSON** no [laboratório online](https://ewertonlealbr.github.io/sse-shatter/#pt-52) para obter os mesmos dois trechos em Base64 de `sse-shatter emit --fixture delta --case split:52`. A transmissão completa de 140 bytes fica dividida em 52 e 88 bytes. Os exemplos de Python e Node na página acompanham o corte escolhido e rodam sem instalar pacotes. Eles comparam o texto decodificado antes de interpretar os eventos SSE.
+
 ## Use nos seus testes
 
 Com Node.js 20+ e um projeto npm existente, instale a versão do GitHub como dependência de desenvolvimento. Não precisa de conta no registro.

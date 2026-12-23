@@ -10,6 +10,8 @@ Find the byte that breaks your Server-Sent Events reader. Run the same response 
 
 Move the cut from byte 52 to 53. The recovered letter changes without changing a single input byte. Share the URL to replay that cut, or open [docs/index.html](docs/index.html) offline.
 
+Select **Download JSON** in the [online lab](https://ewertonlealbr.github.io/sse-shatter/#en-52) to get the same two Base64 chunks as `sse-shatter emit --fixture delta --case split:52`. The full 140-byte stream splits into 52 and 88 bytes. The Python and Node examples on the page follow the selected cut and run without installing a package. They compare decoded text before SSE parsing.
+
 ## Use it in your tests
 
 With Node.js 20+ and an existing npm project, install the GitHub release as a dev dependency. No registry account needed.
