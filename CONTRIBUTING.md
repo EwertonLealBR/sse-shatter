@@ -20,7 +20,7 @@ Never attach real model traffic, authorization headers, keys, customer content o
 
 * **Two-boundary failures.** Construct a reader that fails only when two specific cuts occur together. Propose a bounded pair search with exact replay syntax. Demonstrate its cost and keep the single-cut output compatible.
 * **Incremental delivery.** The [delivery example](examples/delivery.mjs) assumes sequential reads. If your SDK reads ahead, share a synthetic case that distinguishes a bounded read-ahead from buffering until EOF. Describe when the first callback should run and how to test it without a wall-clock threshold.
-* **Another language.** Show how a Go or Rust test can consume the JSON produced by `emit` and replay the bytes without concatenating the chunks. Include exact input and expected events. Avoid new runtime dependencies in the Node package.
+* **Another language.** The [Go example](examples/replay_test.go) checks both sides of a disconnect. Can you reproduce it in Rust using the JSON produced by `emit`? Keep the original chunk boundaries and include the expected events. Avoid new runtime dependencies in the Node package.
 * **Field behavior.** Add a minimal regression for a behavior that differs across readers. Cite the [HTML event interpretation rules](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation) and explain the difference between framing and JSON validity.
 
 ## Review checklist

@@ -260,6 +260,22 @@ python3 -I -B -m unittest discover -s test -p 'test_python_replay.py' -v
 
 No Windows, troque `python3` por `python`. A suíte cobre cortes vizinhos, posição incorreta no rótulo e caractere final truncado. O exemplo verifica uma divisão fictícia e não autentica o conteúdo de fluxos arbitrários.
 
+### Reproduza uma desconexão em Go
+
+Quantos eventos o leitor deve entregar se o segundo objeto JSON já está completo, mas a conexão termina antes da linha em branco? Rode o [teste em Go](examples/replay_test.go) na raiz do projeto com Node.js 20+ e Go 1.20+.
+
+```sh
+go test -v examples/replay_test.go
+```
+
+| Plano com a amostra sintética `delta` | Eventos de dados esperados |
+|---|---|
+| `prefix:122@split:52` | Apenas o primeiro |
+| `prefix:124@split:52` | Os dois eventos JSON |
+| `split:52` ou `byte` | Os dois eventos JSON e `[DONE]` |
+
+Os dois bytes a mais formam o CRLF que libera o segundo evento. O teste chama `emit`, decodifica cada bloco em base64 separadamente e os entrega a `io.MultiReader`. Mesmo com espaço de sobra no buffer, a primeira leitura para no meio do `ç`, no byte 52. Substitua `readData` pelo seu leitor e devolva os textos dos eventos. O exemplo cobre apenas esta amostra, incluindo o LF entre os dois campos de dados do segundo evento.
+
 ### Leitura do relatório
 
 O código de saída é `0` em caso de sucesso, `1` em caso de divergência ou falha do adaptador e `2` para erros de uso, de entrada ou de carregamento do módulo. `index` e `offset` começam em zero. `value` indica diferença no texto, `count` aponta uma divergência na contagem de eventos, `adapter-shape` indica formato de retorno inválido e `adapter-threw` cobre exceções e promessas rejeitadas. `--json` vale para verificações concluídas. Erros de uso vão para stderr.
