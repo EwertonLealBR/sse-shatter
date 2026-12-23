@@ -64,6 +64,21 @@ test('adapter failures identify a plan without including output or error text', 
   await assert.rejects(checkText(readExample, 'missing'), RangeError);
 });
 
+test('the public text helper and CLI can exercise just one format', async () => {
+  const api = await import('sse-shatter/text');
+  for (const [format, checked] of [['chat', 1495], ['messages', 1501]]) {
+    const expected = { checked, failed: 0 };
+    const report = await api.checkText(async (actual, chunks) => {
+      assert.equal(actual, format);
+      return api.readExample(actual, chunks);
+    }, format);
+    assert.deepEqual(report, expected);
+    const p = spawnSync(process.execPath, [cli, format], { encoding: 'utf8' });
+    assert.equal(p.status, 0, p.stderr);
+    assert.deepEqual(JSON.parse(p.stdout), expected);
+  }
+});
+
 test('CLI distinguishes broken examples and usage errors', () => {
   for (const [id, checked] of [['chat.utf8', 76], ['messages.utf8', 108]]) {
     const p = spawnSync(process.execPath, [cli, '--broken', id], { encoding: 'utf8' });

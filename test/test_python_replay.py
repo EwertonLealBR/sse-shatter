@@ -75,6 +75,13 @@ class PortableTextCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"checked": 2996, "failed": 0})
 
+    def test_select_one_format(self):
+        for name, count in [("chat", 1495), ("messages", 1501)]:
+            with self.subTest(name=name):
+                result = self.probe(name)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {"checked": count, "failed": 0})
+
     def test_splitlines_breaks_only_the_literal_wire(self):
         cases = json.loads((ROOT / "examples/text-cases.json").read_bytes())
         by_id = {case["id"]: case for case in cases}
