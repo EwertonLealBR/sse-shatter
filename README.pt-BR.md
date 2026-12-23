@@ -15,7 +15,7 @@ Mova o corte do byte 52 para o 53 e veja o “ç” voltar. Compartilhe o endere
 Com Node.js 20+ e um projeto npm existente, instale a versão do GitHub como dependência de desenvolvimento. Não precisa de conta no registro.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.5.1/sse-shatter-0.5.1.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.6.0/sse-shatter-0.6.0.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -75,10 +75,10 @@ if (!result.ok) process.exitCode = 1;
 
 Faça um corte logo depois de `data: {"a":1,\n`. A próxima leitura começa com `data: "b":2}\n\n`. Se o leitor confundir o fim do primeiro bloco com uma linha em branco, vai tentar interpretar metade de um objeto. O inverso também importa. Mesmo com o JSON completo, o [envio do evento SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation) exige uma linha em branco.
 
-Na cópia do repositório, rode `node --test case-studies/json-lines.test.mjs`. Para testar seu SDK, copie [json-lines.mjs](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/json-lines.mjs) para um projeto com sse-shatter 0.5.1 instalado. Aponte a segunda importação para o seu leitor local. Ele recebe uma nova `Response` da API Fetch a cada chamada e deve devolver um iterável síncrono ou assíncrono de objetos já decodificados. Pode também devolver uma promessa desse iterável.
+Use Node.js 20+ e sse-shatter 0.6.0 ou posterior. A função já vem no pacote, com tipos para TypeScript. Aponte a segunda importação para o leitor do seu SDK. Ele recebe uma nova `Response` da API Fetch a cada chamada e deve devolver um iterável síncrono ou assíncrono de objetos já decodificados. Pode também devolver uma promessa desse iterável.
 
 ```js
-import { probeJsonLines } from './json-lines.mjs';
+import { probeJsonLines } from 'sse-shatter/json-lines';
 import { readObjects } from './my-reader.mjs';
 
 const report = await probeJsonLines(response => readObjects(response));

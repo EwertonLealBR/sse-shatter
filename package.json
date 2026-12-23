@@ -1,6 +1,6 @@
 {
   "name": "sse-shatter",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Find byte boundaries that break your Server-Sent Events parser. Offline fixtures, repeatable seeds and exact replays.",
   "license": "MIT",
   "type": "module",
@@ -15,6 +15,10 @@
     "./probes": {
       "types": "./probes.d.ts",
       "import": "./probes.js"
+    },
+    "./json-lines": {
+      "types": "./json-lines.d.ts",
+      "import": "./case-studies/json-lines.mjs"
     }
   },
   "types": "./index.d.ts",
@@ -28,6 +32,8 @@
     "index.d.ts",
     "probes.js",
     "probes.d.ts",
+    "json-lines.d.ts",
+    "case-studies/json-lines.mjs",
     "examples/",
     "docs/index.html",
     "README.pt-BR.md",
