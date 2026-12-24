@@ -115,6 +115,8 @@ if (!result.ok) process.exitCode = 1;
 
 Return a promise from `read({ stream, onChunk })` that settles after consuming the stream. Call `onChunk` with each parsed JSON object. [The probe](examples/delivery.mjs) reports the callback count before each pull, including the pull that closes the stream. Expect `beforePull: [0, 1, 2]`. A buffered reader can give `[0, 0, 0]` with `received: 2`. This checks order without timers. Readers that prefetch, tee or batch callbacks need a different contract.
 
+If your reader can pull one chunk ahead, run `node --test examples/read-ahead.test.mjs`. Replace `oneAhead` in the [example](examples/read-ahead.test.mjs) with your reader. With one complete event per chunk, the first callback must run before the third pull and at least three before the closing pull. The control delivers the same four values after EOF and fails the timing check.
+
 <a id="replay-28-text-cases-in-any-language"></a>
 
 ## Replay text cases in any language
