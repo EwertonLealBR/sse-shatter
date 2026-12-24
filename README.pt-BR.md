@@ -115,6 +115,8 @@ if (!result.ok) process.exitCode = 1;
 
 A função `read({ stream, onChunk })` deve retornar uma promessa que se conclui depois de consumir o fluxo. Chame `onChunk` com cada objeto JSON interpretado. [O exemplo](examples/delivery.mjs) registra quantas chamadas ocorreram antes de cada pedido de dados, incluindo o que encerra o fluxo. O esperado é `beforePull: [0, 1, 2]`. Um leitor que espera o fim pode retornar `[0, 0, 0]` com `received: 2`. O teste verifica a ordem sem usar cronômetros. Leitores que antecipam leituras, duplicam o fluxo ou agrupam respostas precisam de outro critério.
 
+Se o leitor puder antecipar um bloco, rode `node --test examples/read-ahead.test.mjs`. Substitua `oneAhead` no [exemplo](examples/read-ahead.test.mjs) pelo seu leitor. Com um evento completo por bloco, o primeiro retorno precisa ocorrer antes da terceira leitura e pelo menos três antes da leitura que encerra o fluxo. O controle entrega os mesmos quatro valores após o fim do fluxo e falha na verificação de ordem.
+
 <a id="reproduza-28-casos-de-texto-em-qualquer-linguagem"></a>
 
 ## Reproduza casos de texto em qualquer linguagem
