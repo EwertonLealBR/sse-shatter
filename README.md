@@ -23,6 +23,8 @@ node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(r
 
 Expect `2`, one chunk per UTF-8 byte. Use [probe](#check-the-text-your-application-actually-receives) to check the final text or [probeDelivery](#does-the-first-event-arrive-before-the-next-read) to check when events arrive. Both are available from `sse-shatter/probes` with TypeScript declarations. They run offline with your local reader. The CLI examples below use a source checkout.
 
+In an npm project with a direct install, run `node node_modules/sse-shatter/examples/ci.mjs` to check the bundled reader on all five fixtures. This does not test your parser. To test yours, run `npm exec --offline -- sse-shatter check ./reader.mjs --all-cuts` with a trusted local adapter. With 0.7.0, use a separate options object per concurrent `check()` call. Changing `events` or `isolate` before a check completes can change its verdict.
+
 **TypeScript and Fetch.** Each replay chunk owns its bytes. Pass a chunk directly to `new Response(chunk)` or `new Blob([chunk])`, even when the original view uses shared memory. To test decoding across reads, feed the chunks in order to the same reader. Combining them first hides the boundary you want to test.
 
 ## Reproduce a lost character
@@ -52,7 +54,7 @@ Expected results are `PASS 1 case`, `PASS 291 cases` and `PASS 229 cases`. The w
 
 ## Check the text your application actually receives
 
-An SDK can finish normally after silently dropping an event. [Run this example](test/provider.test.mjs) from a checkout with Node.js 20 or later.
+An SDK can finish normally after silently dropping an event. [Run this example](https://github.com/EwertonLealBR/sse-shatter/blob/main/test/provider.test.mjs) from a checkout with Node.js 20 or later.
 
 ```sh
 node --test test/provider.test.mjs
@@ -268,7 +270,7 @@ Isolation looks for the same diagnostic signature, including position when avail
 
 ### Can an empty read turn one event into two?
 
-In the [regression test](test/pairs.test.js), a reader forgets a CR when an empty chunk arrives before the LF. Every single cut passes. With `pair:7,7`, it treats the LF as a blank line and splits one multiline event into two.
+In the [regression test](https://github.com/EwertonLealBR/sse-shatter/blob/main/test/pairs.test.js), a reader forgets a CR when an empty chunk arrives before the LF. Every single cut passes. With `pair:7,7`, it treats the LF as a blank line and splits one multiline event into two.
 
 From a source checkout, try the fixed reader on the same bytes.
 
