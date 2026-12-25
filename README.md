@@ -17,7 +17,7 @@ Select **Download JSON** in the [online lab](https://ewertonlealbr.github.io/sse
 With Node.js 20+ and an existing npm project, install the GitHub release as a dev dependency. No registry account needed.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.0/sse-shatter-0.7.0.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.1/sse-shatter-0.7.1.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
