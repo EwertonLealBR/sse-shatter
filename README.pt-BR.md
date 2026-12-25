@@ -23,6 +23,8 @@ node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(r
 
 O resultado esperado é `2`, um fragmento por byte UTF-8. Use [probe](#confira-o-texto-que-chega-ao-aplicativo) para conferir o texto final ou [probeDelivery](#o-primeiro-evento-chega-antes-da-próxima-leitura) para conferir quando cada evento chega. Os dois estão disponíveis em `sse-shatter/probes` com declarações de tipos para TypeScript. Funcionam offline com o seu leitor local. Os exemplos de linha de comando abaixo usam uma cópia do repositório.
 
+Em um projeto npm com instalação direta, rode `node node_modules/sse-shatter/examples/ci.mjs` para conferir o leitor incluído nas cinco amostras. Para testar seu próprio leitor, use `npm exec --offline -- sse-shatter check ./reader.mjs --all-cuts` com um adaptador local de confiança. Na versão 0.7.0, use um objeto de opções separado por chamada simultânea de `check()`. Mudar `events` ou `isolate` antes de uma verificação terminar pode alterar o resultado.
+
 **TypeScript e Fetch.** Cada fragmento tem sua própria cópia dos bytes. Passe o fragmento diretamente para `new Response(chunk)` ou `new Blob([chunk])`, mesmo quando a entrada usa memória compartilhada. Para testar a decodificação entre leituras, entregue os fragmentos em ordem ao mesmo leitor. Juntá-los antes esconde o corte que você quer testar.
 
 ## Reproduza a perda de um caractere
@@ -52,7 +54,7 @@ Os resultados esperados são `PASS 1 case`, `PASS 291 cases` e `PASS 229 cases`.
 
 ## Confira o texto que chega ao aplicativo
 
-Um SDK pode terminar a transmissão sem avisar que perdeu um evento. [Rode o exemplo](test/provider.test.mjs) na raiz do repositório com Node.js 20 ou mais recente.
+Um SDK pode terminar a transmissão sem avisar que perdeu um evento. [Rode o exemplo](https://github.com/EwertonLealBR/sse-shatter/blob/main/test/provider.test.mjs) na raiz do repositório com Node.js 20 ou mais recente.
 
 ```sh
 node --test test/provider.test.mjs
@@ -268,7 +270,7 @@ O isolamento procura o mesmo diagnóstico, inclusive a posição quando disponí
 
 ### Uma leitura vazia pode transformar um evento em dois?
 
-No [teste de regressão](test/pairs.test.js), o leitor esquece o CR quando recebe um trecho vazio antes do LF. Todos os cortes isolados passam. Com `pair:7,7`, ele interpreta o LF como uma linha em branco e divide em dois um evento de várias linhas.
+No [teste de regressão](https://github.com/EwertonLealBR/sse-shatter/blob/main/test/pairs.test.js), o leitor esquece o CR quando recebe um trecho vazio antes do LF. Todos os cortes isolados passam. Com `pair:7,7`, ele interpreta o LF como uma linha em branco e divide em dois um evento de várias linhas.
 
 Na pasta do código-fonte atual, teste o leitor correto com os mesmos bytes.
 

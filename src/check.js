@@ -65,6 +65,8 @@ export async function check(parser, input, options = {}) {
     value => value !== undefined
   )) throw new TypeError('Do not combine only with a case generator');
 
+  // Like plans(), capture settings before the first asynchronous adapter call.
+  const { events, isolate: shouldIsolate } = options;
   const bytes = toBytes(input);
   const complete = reference(bytes);
   let checked = 0;
@@ -77,7 +79,7 @@ export async function check(parser, input, options = {}) {
       : complete;
     const count = chunks.length;
     const boundaries = [];
-    if (options.isolate && count > 2) {
+    if (shouldIsolate && count > 2) {
       let offset = 0;
       for (let i = 0; i < Math.min(64, count - 1); ++i) {
         offset += chunks[i].length;
@@ -85,10 +87,10 @@ export async function check(parser, input, options = {}) {
       }
     }
     ++checked;
-    const failure = await run(parser, chunks, expected, options.events);
+    const failure = await run(parser, chunks, expected, events);
     if (failure) {
       if (boundaries.length) {
-        failure.isolation = await isolate(parser, bytes, expected, options.events, boundaries, failure);
+        failure.isolation = await isolate(parser, bytes, expected, events, boundaries, failure);
       }
       return { ok: false, checked, case: plan, chunks: count, ...failure };
     }

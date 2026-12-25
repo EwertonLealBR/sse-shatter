@@ -102,3 +102,31 @@ test('invalid options fail before calling user code', async () => {
   await assert.rejects(check(parser, 'a'.repeat(2049), { allCuts: true }));
   assert.equal(calls, 0);
 });
+
+test('reusing options across concurrent checks cannot change event comparison', async () => {
+  const opts = { events: true, trials: 0 };
+  const full = check(web, fixture(), opts);
+  opts.events = false;
+  const data = check(parse, fixture(), opts);
+  for (const result of await Promise.all([full, data])) {
+    assert.deepEqual(result, { ok: true, checked: 4 });
+  }
+});
+
+test('a switch to data-only output after the first read still fails full-event mode', async () => {
+  const opts = { events: true, trials: 0 };
+  const pending = check(chunks => chunks.length === 1
+    ? reference(Buffer.concat(chunks)) : parse(chunks), fixture(), opts);
+  opts.events = false;
+  const result = await pending;
+  assert.equal(result.ok, false);
+  assert.equal(result.case, 'utf8');
+  assert.equal(result.reason, 'adapter-shape');
+});
+
+test('isolation stays enabled if the caller reuses the options object', async () => {
+  const opts = { isolate: true };
+  const pending = check(broken, fixture(), opts);
+  opts.isolate = false;
+  assert.deepEqual((await pending).isolation, { checked: 1, match: 'split:52' });
+});
