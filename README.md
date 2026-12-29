@@ -17,7 +17,7 @@ Select **Download JSON** in the [online lab](https://ewertonlealbr.github.io/sse
 With Node.js 20+ and an existing npm project, install the GitHub release as a dev dependency. No registry account needed.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.2/sse-shatter-0.7.2.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.8.0/sse-shatter-0.8.0.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -169,6 +169,8 @@ Expect `{"checked":2996,"failed":0}`. Add `--broken chat.utf8` to either command
 Run either command with `chat.u2028` and then `chat.u2028-escaped`. Your reader should emit the same two deltas in both cases. If only the escaped case passes, check how you split lines. Python’s `str.splitlines()` also splits on U+2028, U+2029 and U+0085 inside a JSON string. [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) uses only CR, LF or CRLF. Try the same pairs with `chat.u2029` and `chat.u0085`.
 
 ### Find and replay one failing cut
+
+Use 0.8.0 or later for this section. In 0.7.2, JavaScript silently ignores the third argument to `checkText`. Check that `report.checked === 1` when replaying a single split. The Python example now stops parsing events at `message_stop`, just like the Node example.
 
 If the first failure says `byte`, try just the two-chunk splits. From this checkout, either reader can replay the other's result. Both demonstrations intentionally exit with code 1.
 
@@ -382,7 +384,7 @@ Generate a small Rust module once with [the exporter](examples/rust-replay.mjs).
 node examples/rust-replay.mjs delta.rs
 ```
 
-In a project with a direct npm install of 0.7.2, use `node node_modules/sse-shatter/examples/rust-replay.mjs delta.rs` instead.
+In a project with a direct npm install of 0.7.2 or later, use `node node_modules/sse-shatter/examples/rust-replay.mjs delta.rs` instead.
 
 Put the file beside your test module. This example uses the parser from [Goodput](https://github.com/goodput-dev/goodput/pull/29). Substitute your own reader and collect the data strings in order, before any optional end-of-stream flush.
 
