@@ -1,6 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, reference } from 'sse-shatter';
+import { runInNewContext } from 'node:vm';
+import { check, fixture, reference, replay } from 'sse-shatter';
+
+test('accepts a Uint8Array subview from another realm and owns the replay', async () => {
+  const input = runInNewContext('new Uint8Array(raw).subarray(1, -1)', {
+    raw: new TextEncoder().encode('!data: ç\n\n?'),
+  });
+  assert.equal(input instanceof Uint8Array, false);
+  assert.deepEqual(reference(input), [{ data: 'ç', event: 'message', id: '' }]);
+  const chunks = replay(input, 'utf8');
+  assert.equal(chunks.length, 2);
+  const result = await check(parts => reference(Buffer.concat(parts)), input,
+    { only: 'utf8', events: true });
+  assert.deepEqual(result, { ok: true, checked: 1 });
+  input.fill(0);
+  assert.equal(Buffer.concat(chunks).toString(), 'data: ç\n\n');
+});
+
+test('keeps type and size limits across realms', () => {
+  assert.throws(() => reference(runInNewContext('new Uint8Array(65537)')), RangeError);
+  for (const value of [new DataView(new ArrayBuffer(1)), new Uint8ClampedArray(1),
+    new Int8Array(1), new Uint16Array(1), {}]) {
+    Object.defineProperty(value, Symbol.toStringTag, { value: 'Uint8Array' });
+    assert.throws(() => reference(value), TypeError);
+  }
+});
+
+test('uses the actual view size even when length is shadowed', () => {
+  const input = new Uint8Array(65537);
+  Object.defineProperty(input, 'length', { value: 12 });
+  assert.throws(() => replay(input, 'whole'), RangeError);
+  assert.equal(replay(input.subarray(1), 'whole')[0].length, 65536);
+});
 
 test('joins data across mixed separators and inherits IDs', () => {
   assert.deepEqual(reference(fixture('edges')), [
