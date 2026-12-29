@@ -361,6 +361,35 @@ go test -v examples/replay_test.go
 
 The extra two bytes are the CRLF that dispatches the second event. The test calls `emit`, decodes each base64 chunk into a separate byte slice and feeds them to `io.MultiReader`. A large read still stops inside `ç` at byte 52. Replace `readData` with your own reader returning the raw data strings. The sample handles just this fixture, including the LF between the two data fields of the second event.
 
+### Replay the same reads in Rust
+
+Generate a small Rust module once with [the exporter](examples/rust-replay.mjs). Choose a new file. Existing files are never replaced. The module needs only the Rust standard library, so your tests can run without Node.
+
+```sh
+node examples/rust-replay.mjs delta.rs
+```
+
+Put the file beside your test module. This example uses the parser from [Goodput](https://github.com/goodput-dev/goodput/pull/29). Substitute your own reader and collect the data strings in order, before any optional end-of-stream flush.
+
+```rust
+mod delta;
+use goodput_client::stream::SseParser;
+
+#[test]
+fn split_reads() {
+    for case in delta::delta_cases() {
+        let mut reader = SseParser::new();
+        let mut got = Vec::new();
+        for bytes in case.reads {
+            got.extend(reader.push(bytes));
+        }
+        assert_eq!(got, case.expected, "{}", case.plan);
+    }
+}
+```
+
+The six plans include both disconnects above, a split inside `ç`, an empty read between its two bytes, split CRLFs and one byte per read. Pass empty slices through as reads. Test your EOF policy separately. A reader can return the right event count with corrupted text, so compare the strings too.
+
 ### Interpret the report
 
 Exit codes are `0` for success, `1` for a mismatch or adapter failure and `2` for usage, input or module-loading errors. Reports use zero-based `index` and `offset`. `value` means a string differs, `count` means event totals differ, `adapter-shape` means an invalid return type and `adapter-threw` covers exceptions or rejected promises. `--json` applies to completed checks. Usage errors go to stderr.

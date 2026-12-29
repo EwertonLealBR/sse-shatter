@@ -361,6 +361,35 @@ go test -v examples/replay_test.go
 
 Os dois bytes a mais formam o CRLF que libera o segundo evento. O teste chama `emit`, decodifica cada bloco em base64 separadamente e os entrega a `io.MultiReader`. Mesmo com espaço de sobra no buffer, a primeira leitura para no meio do `ç`, no byte 52. Substitua `readData` pelo seu leitor e devolva os textos dos eventos. O exemplo cobre apenas esta amostra, incluindo o LF entre os dois campos de dados do segundo evento.
 
+### Reproduza as mesmas leituras em Rust
+
+Gere um módulo Rust com [o exemplo](examples/rust-replay.mjs). Escolha um arquivo novo. O gerador preserva arquivos existentes. O módulo usa apenas a biblioteca padrão do Rust e os testes podem rodar sem Node.
+
+```sh
+node examples/rust-replay.mjs delta.rs
+```
+
+Coloque o arquivo ao lado do módulo de teste. Este exemplo usa o leitor do [Goodput](https://github.com/goodput-dev/goodput/pull/29). Substitua pelo seu leitor e recolha os textos na ordem de chegada, antes de qualquer liberação opcional de dados ao fechar a conexão.
+
+```rust
+mod delta;
+use goodput_client::stream::SseParser;
+
+#[test]
+fn split_reads() {
+    for case in delta::delta_cases() {
+        let mut reader = SseParser::new();
+        let mut got = Vec::new();
+        for bytes in case.reads {
+            got.extend(reader.push(bytes));
+        }
+        assert_eq!(got, case.expected, "{}", case.plan);
+    }
+}
+```
+
+Os seis casos incluem as duas desconexões acima, um corte dentro do `ç`, uma leitura vazia entre os dois bytes dessa letra, cortes entre CR e LF e a entrega byte a byte. Passe também os blocos vazios ao leitor. Teste a regra de fim de fluxo separadamente. A contagem de eventos pode estar certa mesmo com o texto corrompido, por isso o teste compara as strings.
+
 ### Leitura do relatório
 
 O código de saída é `0` em caso de sucesso, `1` em caso de divergência ou falha do adaptador e `2` para erros de uso, de entrada ou de carregamento do módulo. `index` e `offset` começam em zero. `value` indica diferença no texto, `count` aponta uma divergência na contagem de eventos, `adapter-shape` indica formato de retorno inválido e `adapter-threw` cobre exceções e promessas rejeitadas. `--json` vale para verificações concluídas. Erros de uso vão para stderr.
