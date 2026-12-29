@@ -17,7 +17,7 @@ Selecione **Baixar JSON** no [laboratório online](https://ewertonlealbr.github.
 Com Node.js 20+ e um projeto npm existente, instale a versão do GitHub como dependência de desenvolvimento. Não precisa de conta no registro.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.1/sse-shatter-0.7.1.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.2/sse-shatter-0.7.2.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -25,7 +25,7 @@ O resultado esperado é `2`, um fragmento por byte UTF-8. Use [probe](#confira-o
 
 Em um projeto npm com instalação direta, rode `node node_modules/sse-shatter/examples/ci.mjs` para conferir o leitor incluído nas cinco amostras. Para testar seu próprio leitor, use `npm exec --offline -- sse-shatter check ./reader.mjs --all-cuts` com um adaptador local de confiança. Na versão 0.7.0, use um objeto de opções separado por chamada simultânea de `check()`. Mudar `events` ou `isolate` antes de uma verificação terminar pode alterar o resultado.
 
-**Bytes de um iframe ou ambiente de testes.** No código deste repositório, passe um `Uint8Array` de outra janela diretamente para `reference`, `replay` ou `check`. Só os bytes do trecho selecionado contam para o limite de 65.536 bytes. Na versão 0.7.1, copie o trecho na janela que vai receber os dados com `new Uint8Array(view)`.
+**Bytes de um iframe ou ambiente de testes.** A partir da versão 0.7.2, passe um `Uint8Array` de outra janela diretamente para `reference`, `replay` ou `check`. Só os bytes do trecho selecionado contam para o limite de 65.536 bytes. Na versão 0.7.1, copie o trecho na janela que vai receber os dados com `new Uint8Array(view)`.
 
 **TypeScript e Fetch.** Cada fragmento tem sua própria cópia dos bytes. Passe o fragmento diretamente para `new Response(chunk)` ou `new Blob([chunk])`, mesmo quando a entrada usa memória compartilhada. Para testar a decodificação entre leituras, entregue os fragmentos em ordem ao mesmo leitor. Juntá-los antes esconde o corte que você quer testar.
 
@@ -368,6 +368,8 @@ Gere um módulo Rust com [o exemplo](examples/rust-replay.mjs). Escolha um arqui
 ```sh
 node examples/rust-replay.mjs delta.rs
 ```
+
+Em um projeto com instalação direta da versão 0.7.2 pelo npm, use `node node_modules/sse-shatter/examples/rust-replay.mjs delta.rs` no lugar do comando acima.
 
 Coloque o arquivo ao lado do módulo de teste. Este exemplo usa o leitor do [Goodput](https://github.com/goodput-dev/goodput/pull/29). Substitua pelo seu leitor e recolha os textos na ordem de chegada, antes de qualquer liberação opcional de dados ao fechar a conexão.
 
