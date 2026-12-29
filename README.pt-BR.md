@@ -25,6 +25,8 @@ O resultado esperado é `2`, um fragmento por byte UTF-8. Use [probe](#confira-o
 
 Em um projeto npm com instalação direta, rode `node node_modules/sse-shatter/examples/ci.mjs` para conferir o leitor incluído nas cinco amostras. Para testar seu próprio leitor, use `npm exec --offline -- sse-shatter check ./reader.mjs --all-cuts` com um adaptador local de confiança. Na versão 0.7.0, use um objeto de opções separado por chamada simultânea de `check()`. Mudar `events` ou `isolate` antes de uma verificação terminar pode alterar o resultado.
 
+**Bytes de um iframe ou ambiente de testes.** No código deste repositório, passe um `Uint8Array` de outra janela diretamente para `reference`, `replay` ou `check`. Só os bytes do trecho selecionado contam para o limite de 65.536 bytes. Na versão 0.7.1, copie o trecho na janela que vai receber os dados com `new Uint8Array(view)`.
+
 **TypeScript e Fetch.** Cada fragmento tem sua própria cópia dos bytes. Passe o fragmento diretamente para `new Response(chunk)` ou `new Blob([chunk])`, mesmo quando a entrada usa memória compartilhada. Para testar a decodificação entre leituras, entregue os fragmentos em ordem ao mesmo leitor. Juntá-los antes esconde o corte que você quer testar.
 
 ## Reproduza a perda de um caractere
