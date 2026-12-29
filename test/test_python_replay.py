@@ -72,6 +72,35 @@ class PortableTextCases(unittest.TestCase):
             cwd=ROOT, capture_output=True, timeout=10,
         )
 
+    def test_two_chunk_search_and_replay(self):
+        helper = runpy.run_path(str(ROOT / "examples/check_text.py"))
+        check = helper["check_text"]
+        first = {"id": "chat.utf8", "plan": "split:45", "reason": "deltas"}
+        for plan, checked, failed in [("splits", 74, 8), ("split:45", 1, 1)]:
+            expected = {"checked": checked, "failed": failed, "first": first}
+            self.assertEqual(check(helper["broken"], first["id"], plan=plan), expected)
+            p = self.probe("--broken", "--plan", plan, first["id"])
+            self.assertEqual(p.returncode, 1)
+            self.assertEqual(json.loads(p.stdout), expected)
+        for plan in ["whole", "split:1", "split:44", "split:46", "split:74"]:
+            self.assertEqual(check(helper["broken"], first["id"], plan=plan),
+                             {"checked": 1, "failed": 0})
+
+    def test_bad_plan_never_invokes_reader(self):
+        check = runpy.run_path(str(ROOT / "examples/check_text.py"))["check_text"]
+        seen = []
+        for plan in ["split:0", "split:75", "split:01", "split:3\n", "", 4]:
+            with self.assertRaises(ValueError):
+                check(lambda *args: seen.append(args), "chat.utf8", plan=plan)
+        for selector in ["chat", "messages", None]:
+            with self.assertRaises(ValueError):
+                check(lambda *args: seen.append(args), selector, plan="splits")
+        self.assertEqual(seen, [])
+        for args in [(), ("whole",), ("byte", "chat"), ("split:75", "chat.utf8")]:
+            p = self.probe("--plan", *args)
+            self.assertEqual(p.returncode, 2)
+            self.assertEqual(p.stdout, b"")
+
     def test_portable_cases(self):
         result = self.probe()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -118,6 +147,22 @@ class AsyncTextCases(unittest.IsolatedAsyncioTestCase):
         module = runpy.run_path(str(ROOT / "examples/check_text.py"))
         self.check = module["check_text_async"]
         self.reference = module["read_example"]
+
+    async def test_async_exact_plan(self):
+        seen = []
+
+        async def strict(fmt, chunks):
+            seen.append(list(map(len, chunks)))
+            for chunk in chunks:
+                chunk.decode("utf-8")
+            return self.reference(fmt, chunks)
+
+        report = await self.check(strict, "chat.utf8", plan="split:45")
+        self.assertEqual(seen, [[45, 30]])
+        self.assertEqual(report, {"checked": 1, "failed": 1,
+                                 "first": {"id": "chat.utf8", "plan": "split:45", "reason": "reader-threw"}})
+        self.assertEqual(await self.check(self.reference, "chat.utf8", plan="byte"),
+                         {"checked": 1, "failed": 0})
 
     async def test_awaitable_and_async_iterator(self):
         async def collect(fmt, chunks):

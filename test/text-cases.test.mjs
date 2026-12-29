@@ -89,3 +89,54 @@ test('CLI distinguishes broken examples and usage errors', () => {
   assert.equal(invalid.status, 2);
   assert.equal(invalid.stdout, '');
 });
+
+test('locate the first failing two-chunk cut, then replay just that cut', async () => {
+  const strict = (format, chunks) => {
+    for (const chunk of chunks) new TextDecoder('utf-8', { fatal: true }).decode(chunk);
+    return readExample(format, chunks);
+  };
+  const first = { id: 'chat.utf8', plan: 'split:45', reason: 'reader-threw' };
+  const report = await checkText(strict, first.id, 'splits');
+  assert.deepEqual(report, { checked: 74, failed: 8, first });
+  const seen = [];
+  const replayed = await checkText((format, chunks) => {
+    seen.push(chunks.map(c => c.length));
+    return strict(format, chunks);
+  }, report.first.id, report.first.plan);
+  assert.deepEqual(seen, [[45, 30]]);
+  assert.deepEqual(replayed, { checked: 1, failed: 1, first });
+  for (const plan of ['whole', 'split:1', 'split:44', 'split:46', 'split:74']) {
+    assert.deepEqual(await checkText(strict, first.id, plan), { checked: 1, failed: 0 });
+  }
+  assert.equal((await checkText(strict, first.id, 'byte')).failed, 1);
+});
+
+test('reject invalid plans before calling a reader', async () => {
+  let calls = 0;
+  const read = () => { calls++; return []; };
+  for (const plan of ['split:0', 'split:75', 'split:01', 'split:2.5', 'split:3\n', '', 4, null]) {
+    await assert.rejects(checkText(read, 'chat.utf8', plan), RangeError);
+  }
+  for (const selector of ['chat', 'messages', undefined]) {
+    await assert.rejects(checkText(read, selector, 'splits'), RangeError);
+  }
+  assert.equal(calls, 0);
+});
+
+test('CLI runs an exact text case plan and rejects usage errors', () => {
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+  const hit = run('--broken', '--plan', 'split:45', 'chat.utf8');
+  assert.equal(hit.status, 1);
+  assert.deepEqual(JSON.parse(hit.stdout), { checked: 1, failed: 1,
+    first: { id: 'chat.utf8', plan: 'split:45', reason: 'deltas' } });
+  const ok = run('--plan', 'splits', 'chat.utf8');
+  assert.equal(ok.status, 0);
+  assert.deepEqual(JSON.parse(ok.stdout), { checked: 74, failed: 0 });
+  for (const args of [['--plan'], ['--plan', 'whole'], ['--plan', 'byte', 'messages'],
+    ['--plan', 'split:75', 'chat.utf8'], ['--plan', 'PRIVATE', 'chat.utf8']]) {
+    const p = run(...args);
+    assert.equal(p.status, 2);
+    assert.equal(p.stdout, '');
+    assert.ok(!p.stderr.includes('PRIVATE'));
+  }
+});
