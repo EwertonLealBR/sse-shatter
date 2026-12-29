@@ -24,6 +24,26 @@ To see a bug, temporarily replace the body of `sawStop(response)` with `return r
 
 [Compare strict weather calls in Python and JavaScript](strict-tools/README.md) to see how two SDKs handle the same missing final byte.
 
+## Can a failed answer reappear in the next request?
+
+The first request gets HTTP 200 and the text `ação`. What matters next is whether the client can reuse its ID. With Node.js 20+ and a trusted local OpenBridge checkout, run from this repository:
+
+```sh
+node --test case-studies/continuation.test.mjs
+node case-studies/openbridge-continuation.mjs ../openbridge
+node case-studies/openbridge-continuation.mjs ../openbridge --all-cuts
+```
+
+The first command runs ten self-tests with a double. The others import the checkout's dispatcher, inject a synthetic Gemini response and try `previous_response_id` through the Responses adapter. Each pair has a fresh in-memory store. No provider account is needed.
+
+| First stream | Terminal event | Follow-up |
+| --- | --- | --- |
+| Text then STOP | `response.completed` | Sends the prior answer once |
+| Text then provider error | `response.failed` | Rejects the ID before calling the provider |
+| Text then STOP with `store: false` | `response.completed` | Also rejects the ID |
+
+Expect `PASS 45` or `PASS 1290` with every single byte split added. Each count is a pair of requests. Only the first response is fragmented. The check stops at the first mismatch. [OpenBridge 3d19621](https://github.com/d-kavinraja/openbridge/commit/3d19621441c8762ba33f50e66d16bae9f057ddf1) fails at `LF-partial whole`, even with no split. A generic HTTP 400 won't pass the rejection check. The dispatcher must look up the ID and throw its specific missing-history error. This tests an adapter contract, not a live server or persistent database.
+
 ## Run against OpenBridge
 
 Run from the sse-shatter root with Node.js 20 or later. Point the command at a trusted local OpenBridge checkout. The script imports code from that checkout. No package install is needed. The [revision tested in PR #211](https://github.com/EwertonLealBR/openbridge/commit/0242390e6ab191a818eaeb3034671e35907cd871) should print `PASS 45` in quick mode. This independent check uses sse-shatter outside OpenBridge.
