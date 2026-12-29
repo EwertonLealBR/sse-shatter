@@ -106,6 +106,19 @@ class PortableTextCases(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"checked": 2996, "failed": 0})
 
+    def test_one_response_ends_at_its_stop_marker(self):
+        helper = runpy.run_path(str(ROOT / "examples/check_text.py"))
+        cases = json.loads((ROOT / "examples/text-cases.json").read_bytes())
+        by_id = {case["id"]: case for case in cases}
+        for fmt in ("chat", "messages"):
+            first = by_id[fmt + ".stop"]
+            tails = {"second": by_id[fmt + ".utf8"]["wire"], "invalid": "data: invalid JSON\n\n"}
+            for name, tail in tails.items():
+                with self.subTest(fmt=fmt, tail=name):
+                    wire = (first["wire"] + tail).encode()
+                    for plan, chunks in helper["plans"](wire):
+                        self.assertEqual(helper["read_example"](fmt, chunks), first["deltas"], plan)
+
     def test_select_one_format(self):
         for name, count in [("chat", 1495), ("messages", 1501)]:
             with self.subTest(name=name):
