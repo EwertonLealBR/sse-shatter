@@ -168,6 +168,19 @@ Expect `{"checked":2996,"failed":0}`. Add `--broken chat.utf8` to either command
 
 Run either command with `chat.u2028` and then `chat.u2028-escaped`. Your reader should emit the same two deltas in both cases. If only the escaped case passes, check how you split lines. Python’s `str.splitlines()` also splits on U+2028, U+2029 and U+0085 inside a JSON string. [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) uses only CR, LF or CRLF. Try the same pairs with `chat.u2029` and `chat.u0085`.
 
+### Find and replay one failing cut
+
+If the first failure says `byte`, try just the two-chunk splits. From this checkout, either reader can replay the other's result. Both demonstrations intentionally exit with code 1.
+
+```sh
+node examples/check-text.mjs --broken --plan splits chat.utf8
+python -I -B examples/check_text.py --broken --plan split:45 chat.utf8
+```
+
+The first command tries 74 cuts. The first of eight failures is `split:45`. The second command runs just that cut. The first 45 bytes end inside the **ó** in **diagnóstico**, leaving 30 bytes for the second read. Remove `--broken` to check the reference reader.
+
+For your own reader, use `await checkText(read, 'chat.utf8', 'splits')` or `await check_text_async(read, "chat.utf8", plan="splits")`. In synchronous Python use `check_text` with the same arguments. Pass the reported case ID and plan to repeat the failure. A plan requires one exact ID. Use `whole`, `byte`, `splits` or `split:N` with two nonempty chunks. Omit the plan for the original full check.
+
 - Encode each `wire` as UTF-8, preserving all line endings and U+FEFF characters. Start a fresh reader for each run. Feed it all bytes at once, one byte at a time, then as two chunks at each interior byte offset.
 - Pass the `format` (`chat` or `messages`) and chunks to your reader. Compare the ordered list of emitted text fragments with `deltas`, including the empty list. In [JavaScript](examples/check-text.mjs), call `await checkText(read, 'chat.compact')`. In [Python 3.10+](examples/check_text.py), call `check_text(read, 'chat.compact')`. Omit the ID to run all cases.
 - These are minimal [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events/) and [Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) fragments for framing tests. An SDK may require additional lifecycle events. The expected text follows [SSE dispatch rules](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). Remove one leading BOM, join consecutive data fields with LF and discard an unfinished event at EOF. An application may separately report a truncated response.

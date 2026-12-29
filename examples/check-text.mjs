@@ -36,14 +36,19 @@ function selectCases(selector) {
     : cases.filter(item => item.format === selector || item.id === selector);
 }
 
-export async function checkText(read, selector) {
+export async function checkText(read, selector, requested) {
   if (typeof read !== 'function') throw new TypeError('Expected a text delta reader');
   const selected = selectCases(selector);
   if (!selected.length) throw new RangeError('Unknown text case');
+  if (requested !== undefined && (selected.length !== 1 || selected[0].id !== selector)) {
+    throw new RangeError('A plan requires one text case ID');
+  }
   const report = { checked: 0, failed: 0 };
   for (const item of selected) {
     const bytes = new TextEncoder().encode(item.wire);
     for (const plan of plans(bytes.length)) {
+      if (requested !== undefined && requested !== plan &&
+          !(requested === 'splits' && plan.startsWith('split:'))) continue;
       const chunks = replay(bytes, plan);
       report.checked++;
       let reason;
@@ -60,6 +65,7 @@ export async function checkText(read, selector) {
       }
     }
   }
+  if (!report.checked) throw new RangeError('Invalid plan for this text case');
   return report;
 }
 
@@ -67,12 +73,16 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const args = process.argv.slice(2);
   const demo = args[0] === '--broken';
   if (demo) args.shift();
-  if (args.length > 1 || !selectCases(args[0]).length) {
-    console.error('Usage: node examples/check-text.mjs [--broken] [chat|messages|case-id]');
-    process.exitCode = 2;
-  } else {
-    const report = await checkText(demo ? broken : readExample, args[0]);
+  const hasPlan = args[0] === '--plan';
+  const plan = hasPlan ? args.splice(0, 2)[1] : undefined;
+  try {
+    if (args.length > 1 || (hasPlan && plan === undefined)) throw new RangeError();
+    const report = await checkText(demo ? broken : readExample, args[0], plan);
     console.log(JSON.stringify(report));
     process.exitCode = report.failed ? 1 : 0;
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    console.error('Usage: node examples/check-text.mjs [--broken] [--plan whole|byte|splits|split:N] [chat|messages|case-id]');
+    process.exitCode = 2;
   }
 }
