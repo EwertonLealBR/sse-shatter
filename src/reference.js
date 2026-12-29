@@ -30,12 +30,18 @@ export function reference(input) {
 
 export const MAX_BYTES = 65536;
 
+// A test runner or iframe can supply bytes from a different realm.
+// Read the native view type and size even if the input shadows them.
+const typedArray = Object.getPrototypeOf(Uint8Array.prototype);
+const viewType = Object.getOwnPropertyDescriptor(typedArray, Symbol.toStringTag).get;
+const viewLength = Object.getOwnPropertyDescriptor(typedArray, 'length').get;
+
 export function toBytes(input) {
   if (typeof input === 'string') {
     if (input.length > MAX_BYTES) throw new RangeError('Input exceeds 65536 bytes');
     input = new TextEncoder().encode(input);
   }
-  if (!(input instanceof Uint8Array)) throw new TypeError('Expected a string or Uint8Array');
-  if (input.length > MAX_BYTES) throw new RangeError('Input exceeds 65536 bytes');
+  if (viewType.call(input) !== 'Uint8Array') throw new TypeError('Expected a string or Uint8Array');
+  if (viewLength.call(input) > MAX_BYTES) throw new RangeError('Input exceeds 65536 bytes');
   return new Uint8Array(input);
 }
