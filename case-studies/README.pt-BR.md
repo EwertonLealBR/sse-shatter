@@ -24,6 +24,26 @@ Para reproduzir um erro, troque temporariamente o corpo de `sawStop(response)` p
 
 [Compare chamadas de previsão do tempo em modo estrito no Python e no JavaScript](strict-tools/README.pt-BR.md) e veja como os dois SDKs tratam a falta do último byte.
 
+## Uma resposta que falhou pode voltar no pedido seguinte?
+
+O primeiro pedido recebe HTTP 200 e o texto `ação`. O que acontece se o cliente tentar reusar o ID dessa resposta? Com Node.js 20 ou superior e uma cópia local confiável do OpenBridge, execute na raiz deste repositório:
+
+```sh
+node --test case-studies/continuation.test.mjs
+node case-studies/openbridge-continuation.mjs ../openbridge
+node case-studies/openbridge-continuation.mjs ../openbridge --all-cuts
+```
+
+O primeiro comando roda dez testes com um simulador. Os outros importam o código da cópia local do OpenBridge, simulam uma resposta do Gemini e tentam usar `previous_response_id` pelo adaptador de Responses. Cada par de pedidos começa com um histórico vazio em memória. Dispensa conta em provedor.
+
+| Primeira transmissão | Evento final | Pedido seguinte |
+| --- | --- | --- |
+| Texto e STOP | `response.completed` | Envia a resposta anterior uma vez |
+| Texto e erro do provedor | `response.failed` | Recusa o ID antes de chamar o provedor |
+| Texto e STOP com `store: false` | `response.completed` | Também recusa o ID |
+
+Espere `PASS 45` ou `PASS 1290` ao incluir cada corte individual entre bytes. Cada caso corresponde a dois pedidos. Só a primeira resposta é fragmentada. O teste para na primeira divergência. O [OpenBridge 3d19621](https://github.com/d-kavinraja/openbridge/commit/3d19621441c8762ba33f50e66d16bae9f057ddf1) falha em `LF-partial whole`, mesmo sem corte. Um erro 400 genérico não basta. O OpenBridge precisa consultar o ID e indicar que o histórico está indisponível. O teste cobre o adaptador. Não usa servidor real nem banco persistente.
+
 ## Teste com o OpenBridge
 
 A partir da raiz do sse-shatter, use Node.js 20 ou superior e indique o caminho para uma cópia local confiável do OpenBridge. O script importa código dessa cópia. Nenhuma instalação de pacote é necessária. A [versão testada no PR #211](https://github.com/EwertonLealBR/openbridge/commit/0242390e6ab191a818eaeb3034671e35907cd871) deve mostrar `PASS 45` no modo rápido. Este é um ensaio independente que usa o sse-shatter fora do OpenBridge.
