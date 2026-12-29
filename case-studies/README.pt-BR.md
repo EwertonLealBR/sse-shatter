@@ -22,6 +22,8 @@ Os sete testes devem passar. Todas as respostas têm status HTTP 200, o texto `a
 
 Para reproduzir um erro, troque temporariamente o corpo de `sawStop(response)` por `return response.ok;` e rode de novo. Três testes falham. Substitua o corpo pelo seu leitor e retorne um booleano indicando se ele entregou `message_stop`. Cada execução separa os dois bytes UTF-8 do `ç`. Esses testes verificam a entrega no fim de uma sequência sintética curta. Não validam sucesso do provedor, cobrança ou o ciclo completo da mensagem.
 
+[Compare chamadas de previsão do tempo em modo estrito no Python e no JavaScript](strict-tools/README.pt-BR.md) e veja como os dois SDKs tratam a falta do último byte.
+
 ## Teste com o OpenBridge
 
 A partir da raiz do sse-shatter, use Node.js 20 ou superior e indique o caminho para uma cópia local confiável do OpenBridge. O script importa código dessa cópia. Nenhuma instalação de pacote é necessária. A [versão testada no PR #211](https://github.com/EwertonLealBR/openbridge/commit/0242390e6ab191a818eaeb3034671e35907cd871) deve mostrar `PASS 45` no modo rápido. Este é um ensaio independente que usa o sse-shatter fora do OpenBridge.
