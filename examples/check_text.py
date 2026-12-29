@@ -37,14 +37,18 @@ def read_example(format_name, chunks):
     return deltas
 
 
-def plans(raw):
-    yield "whole", [raw]
-    yield "byte", [raw[i:i + 1] for i in range(len(raw))]
+def plans(raw, requested=None):
+    if requested in (None, "whole"):
+        yield "whole", [raw]
+    if requested in (None, "byte"):
+        yield "byte", [raw[i:i + 1] for i in range(len(raw))]
     for i in range(1, len(raw)):
-        yield f"split:{i}", [raw[:i], raw[i:]]
+        name = f"split:{i}"
+        if requested in (None, "splits", name):
+            yield name, [raw[:i], raw[i:]]
 
 
-def _runs(read, case_id):
+def _runs(read, case_id, requested):
     if not callable(read):
         raise TypeError("Expected a text delta reader")
     cases = json.loads(Path(__file__).with_name("text-cases.json").read_text(encoding="utf-8"))
@@ -52,9 +56,15 @@ def _runs(read, case_id):
         cases = [case for case in cases if case_id in (case["format"], case["id"])]
     if not cases:
         raise ValueError("Unknown text case")
+    if requested is not None and (len(cases) != 1 or cases[0]["id"] != case_id):
+        raise ValueError("A plan requires one text case ID")
+    found = False
     for case in cases:
-        for plan, chunks in plans(case["wire"].encode("utf-8")):
+        for plan, chunks in plans(case["wire"].encode("utf-8"), requested):
+            found = True
             yield case, plan, chunks
+    if not found:
+        raise ValueError("Invalid plan for this text case")
 
 
 def _failure(report, case, plan, reason):
@@ -62,22 +72,22 @@ def _failure(report, case, plan, reason):
     report.setdefault("first", {"id": case["id"], "plan": plan, "reason": reason})
 
 
-def check_text(read, case_id=None):
+def check_text(read, case_id=None, *, plan=None):
     report = {"checked": 0, "failed": 0}
-    for case, plan, chunks in _runs(read, case_id):
+    for case, current, chunks in _runs(read, case_id, plan):
         report["checked"] += 1
         try:
             if read(case["format"], chunks) != case["deltas"]:
-                _failure(report, case, plan, "deltas")
+                _failure(report, case, current, "deltas")
         except Exception:
-            _failure(report, case, plan, "reader-threw")
+            _failure(report, case, current, "reader-threw")
     return report
 
 
-async def check_text_async(read, case_id=None):
+async def check_text_async(read, case_id=None, *, plan=None):
     """Run one plan at a time. Await a list or collect an async stream of deltas."""
     report = {"checked": 0, "failed": 0}
-    for case, plan, chunks in _runs(read, case_id):
+    for case, current, chunks in _runs(read, case_id, plan):
         report["checked"] += 1
         try:
             result = read(case["format"], chunks)
@@ -86,9 +96,9 @@ async def check_text_async(read, case_id=None):
             if hasattr(result, "__aiter__"):
                 result = [delta async for delta in result]
             if result != case["deltas"]:
-                _failure(report, case, plan, "deltas")
+                _failure(report, case, current, "deltas")
         except Exception:
-            _failure(report, case, plan, "reader-threw")
+            _failure(report, case, current, "reader-threw")
     return report
 
 
@@ -100,10 +110,11 @@ def broken(format_name, chunks):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--broken", action="store_true", help="demonstrate per-chunk decoding")
+    parser.add_argument("--plan", help="whole, byte, splits or split:N for one case ID")
     parser.add_argument("case_id", nargs="?", help="chat, messages or one case ID")
     args = parser.parse_args()
     try:
-        result = check_text(broken if args.broken else read_example, args.case_id)
+        result = check_text(broken if args.broken else read_example, args.case_id, plan=args.plan)
     except ValueError as error:
         parser.error(str(error))
     print(json.dumps(result, separators=(",", ":")))
