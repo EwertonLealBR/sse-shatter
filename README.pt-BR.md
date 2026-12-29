@@ -17,7 +17,7 @@ Selecione **Baixar JSON** no [laboratório online](https://ewertonlealbr.github.
 Com Node.js 20+ e um projeto npm existente, instale a versão do GitHub como dependência de desenvolvimento. Não precisa de conta no registro.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.2/sse-shatter-0.7.2.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.8.0/sse-shatter-0.8.0.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -169,6 +169,8 @@ O resultado esperado é `{"checked":2996,"failed":0}`. Acrescente `--broken chat
 Acrescente `chat.u2028` a um dos comandos e depois experimente `chat.u2028-escaped`. O leitor deve emitir os mesmos dois trechos nos dois casos. Se só o segundo passar, confira a separação das linhas. Em Python, `str.splitlines()` também separa o texto em U+2028, U+2029 e U+0085 dentro de uma string JSON. O [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) usa apenas CR, LF ou CRLF. Repita a comparação com `chat.u2029` e `chat.u0085`.
 
 ### Localize e repita um corte que falhou
+
+Use a versão 0.8.0 ou posterior nesta seção. Na 0.7.2, o JavaScript ignora o terceiro argumento de `checkText` sem avisar. Ao repetir um único corte, confira se `report.checked === 1`. O exemplo em Python agora para de interpretar eventos em `message_stop`, como o exemplo em Node.
 
 Se a primeira falha indicar `byte`, teste só as divisões em dois blocos. Na cópia deste repositório, um leitor consegue repetir o resultado do outro. As duas demonstrações terminam de propósito com código 1.
 
@@ -382,7 +384,7 @@ Gere um módulo Rust com [o exemplo](examples/rust-replay.mjs). Escolha um arqui
 node examples/rust-replay.mjs delta.rs
 ```
 
-Em um projeto com instalação direta da versão 0.7.2 pelo npm, use `node node_modules/sse-shatter/examples/rust-replay.mjs delta.rs` no lugar do comando acima.
+Em um projeto com instalação direta da versão 0.7.2 ou posterior pelo npm, use `node node_modules/sse-shatter/examples/rust-replay.mjs delta.rs` no lugar do comando acima.
 
 Coloque o arquivo ao lado do módulo de teste. Este exemplo usa o leitor do [Goodput](https://github.com/goodput-dev/goodput/pull/29). Substitua pelo seu leitor e recolha os textos na ordem de chegada, antes de qualquer liberação opcional de dados ao fechar a conexão.
 
