@@ -28,6 +28,8 @@ def read_example(format_name, chunks):
         obj = json.loads(data)
         if format_name == "chat":
             value = obj["choices"][0]["delta"].get("content")
+        elif obj["type"] == "message_stop":
+            break
         elif obj["type"] == "content_block_delta":
             value = obj["delta"].get("text")
         else:
