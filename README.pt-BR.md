@@ -168,6 +168,19 @@ O resultado esperado é `{"checked":2996,"failed":0}`. Acrescente `--broken chat
 
 Acrescente `chat.u2028` a um dos comandos e depois experimente `chat.u2028-escaped`. O leitor deve emitir os mesmos dois trechos nos dois casos. Se só o segundo passar, confira a separação das linhas. Em Python, `str.splitlines()` também separa o texto em U+2028, U+2029 e U+0085 dentro de uma string JSON. O [SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) usa apenas CR, LF ou CRLF. Repita a comparação com `chat.u2029` e `chat.u0085`.
 
+### Localize e repita um corte que falhou
+
+Se a primeira falha indicar `byte`, teste só as divisões em dois blocos. Na cópia deste repositório, um leitor consegue repetir o resultado do outro. As duas demonstrações terminam de propósito com código 1.
+
+```sh
+node examples/check-text.mjs --broken --plan splits chat.utf8
+python -I -B examples/check_text.py --broken --plan split:45 chat.utf8
+```
+
+O primeiro comando testa 74 cortes. A primeira das oito falhas aparece em `split:45`. O segundo comando repete só esse corte. Os primeiros 45 bytes terminam no meio do **ó** de **diagnóstico**, deixando 30 bytes para a segunda leitura. Retire `--broken` para conferir o leitor de referência.
+
+Com seu próprio leitor, use `await checkText(read, 'chat.utf8', 'splits')` ou `await check_text_async(read, "chat.utf8", plan="splits")`. Em Python síncrono, use `check_text` com os mesmos argumentos. Para repetir a falha, passe o ID e o plano que o relatório indicou. O plano exige o ID de um caso específico. Use `whole`, `byte`, `splits` ou `split:N` com dois blocos não vazios. Omita o plano para executar a verificação completa original.
+
 - Codifique cada `wire` em UTF-8, preservando todas as quebras de linha e ocorrências de U+FEFF. Reinicie o leitor a cada teste. Envie tudo de uma vez, um byte por vez e depois em dois blocos para cada posição de corte entre bytes.
 - Passe o campo `format` (`chat` ou `messages`) e os blocos ao seu leitor. Compare a lista ordenada de fragmentos de texto emitidos com `deltas`, inclusive quando ela estiver vazia. Em [JavaScript](examples/check-text.mjs), chame `await checkText(read, 'chat.compact')`. Em [Python 3.10+](examples/check_text.py), use `check_text(read, 'chat.compact')`. Omita o identificador para testar tudo.
 - São fragmentos mínimos de [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events/) e [Messages](https://platform.claude.com/docs/en/build-with-claude/streaming) para testar a separação dos eventos. Um SDK pode exigir eventos adicionais. O texto esperado segue as [regras de envio do SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). Remova apenas a primeira marca de ordem de bytes (BOM) no início, una campos de dados consecutivos com LF e descarte o evento inacabado no fim da transmissão. O aplicativo pode informar separadamente que a resposta foi interrompida.
