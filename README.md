@@ -17,7 +17,7 @@ Select **Download JSON** in the [online lab](https://ewertonlealbr.github.io/sse
 With Node.js 20+ and an existing npm project, install the GitHub release as a dev dependency. No registry account needed.
 
 ```sh
-npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.1/sse-shatter-0.7.1.tgz
+npm install --save-dev --ignore-scripts https://github.com/EwertonLealBR/sse-shatter/releases/download/v0.7.2/sse-shatter-0.7.2.tgz
 node --input-type=module -e "import { replay } from 'sse-shatter'; console.log(replay('ç', 'byte').length)"
 ```
 
@@ -25,7 +25,7 @@ Expect `2`, one chunk per UTF-8 byte. Use [probe](#check-the-text-your-applicati
 
 In an npm project with a direct install, run `node node_modules/sse-shatter/examples/ci.mjs` to check the bundled reader on all five fixtures. This does not test your parser. To test yours, run `npm exec --offline -- sse-shatter check ./reader.mjs --all-cuts` with a trusted local adapter. With 0.7.0, use a separate options object per concurrent `check()` call. Changing `events` or `isolate` before a check completes can change its verdict.
 
-**Bytes from an iframe or test environment.** In this checkout, pass a `Uint8Array` from another window directly to `reference`, `replay` or `check`. Only bytes inside the view count toward the 65,536-byte limit. With 0.7.1, copy the view in the receiving window first using `new Uint8Array(view)`.
+**Bytes from an iframe or test environment.** Starting with 0.7.2, pass a `Uint8Array` from another window directly to `reference`, `replay` or `check`. Only bytes inside the view count toward the 65,536-byte limit. With 0.7.1, copy the view in the receiving window first using `new Uint8Array(view)`.
 
 **TypeScript and Fetch.** Each replay chunk owns its bytes. Pass a chunk directly to `new Response(chunk)` or `new Blob([chunk])`, even when the original view uses shared memory. To test decoding across reads, feed the chunks in order to the same reader. Combining them first hides the boundary you want to test.
 
@@ -368,6 +368,8 @@ Generate a small Rust module once with [the exporter](examples/rust-replay.mjs).
 ```sh
 node examples/rust-replay.mjs delta.rs
 ```
+
+In a project with a direct npm install of 0.7.2, use `node node_modules/sse-shatter/examples/rust-replay.mjs delta.rs` instead.
 
 Put the file beside your test module. This example uses the parser from [Goodput](https://github.com/goodput-dev/goodput/pull/29). Substitute your own reader and collect the data strings in order, before any optional end-of-stream flush.
 
