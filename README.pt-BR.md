@@ -121,6 +121,30 @@ A função `read({ stream, onChunk })` deve retornar uma promessa que se conclui
 
 Se o leitor puder antecipar um bloco, rode `node --test examples/read-ahead.test.mjs`. Substitua `oneAhead` no [exemplo](examples/read-ahead.test.mjs) pelo seu leitor. Com um evento completo por bloco, o primeiro retorno precisa ocorrer antes da terceira leitura e pelo menos três antes da leitura que encerra o fluxo. O controle entrega os mesmos quatro valores após o fim do fluxo e falha na verificação de ordem.
 
+## Qual ID fica salvo quando a conexão cai?
+
+Chega uma mensagem com ID `42`. O próximo bloco contém apenas `id: 7\n\n`. A mensagem continua com ID `42`, mas a próxima requisição precisa do ID `7`. Se faltar o último byte, o leitor deve manter o `42`. Comparar só as mensagens entregues deixa [esse erro](https://github.com/bhouston/axios-eventsource/issues/113) passar.
+
+Na cópia do repositório, rode `node --test test/reconnect.test.mjs`. O pacote 0.8.0 ainda não inclui essa função. Para testar o seu leitor, adapte a última importação.
+
+```js
+import { replay } from 'sse-shatter';
+import { probeReconnect, reconnectCases } from 'sse-shatter/probes';
+import { read } from './my-reader.mjs';
+
+const result = await probeReconnect(read);
+if (!result.ok) {
+  console.error(result);
+  const chunks = replay(reconnectCases[result.fixture], result.case);
+  await read(chunks);
+  process.exitCode = 1;
+}
+```
+
+Comece cada `read(chunks)` com o ID vazio. Ao fim do fluxo, retorne `{ events: [{ id, data }], lastEventId }` ou uma promessa desse resultado. Use o ID que o cliente enviaria na próxima conexão. Devolva todos os valores como texto, inclusive `''` para o ID vazio. Os [quatro exemplos](examples/reconnect.mjs) cobrem atualizações sem mensagem, limpeza do ID com e sem dois-pontos e IDs com o caractere nulo.
+
+O teste para na primeira falha. Cada fluxo passa inteiro, byte a byte, com um corte em cada posição e com cada prefixo mais curto em bloco único. São 238 leituras se tudo passar. O teste confere o estado do leitor. Teste à parte os cabeçalhos HTTP, as novas tentativas e a reconexão.
+
 <a id="reproduza-28-casos-de-texto-em-qualquer-linguagem"></a>
 
 ## Reproduza casos de texto em qualquer linguagem
