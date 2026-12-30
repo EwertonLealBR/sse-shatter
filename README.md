@@ -121,6 +121,30 @@ Return a promise from `read({ stream, onChunk })` that settles after consuming t
 
 If your reader can pull one chunk ahead, run `node --test examples/read-ahead.test.mjs`. Replace `oneAhead` in the [example](examples/read-ahead.test.mjs) with your reader. With one complete event per chunk, the first callback must run before the third pull and at least three before the closing pull. The control delivers the same four values after EOF and fails the timing check.
 
+## Which ID survives a disconnect?
+
+A message arrives with ID `42`. The next block is just `id: 7\n\n`. The message still has ID `42`, but the next request needs ID `7`. Stop one byte earlier and the cursor must still be `42`. Comparing dispatched messages alone misses this [failure mode](https://github.com/bhouston/axios-eventsource/issues/113).
+
+From a checkout, run `node --test test/reconnect.test.mjs`. The new probe is absent from the 0.8.0 archive. To test your own reader, adapt the last import.
+
+```js
+import { replay } from 'sse-shatter';
+import { probeReconnect, reconnectCases } from 'sse-shatter/probes';
+import { read } from './my-reader.mjs';
+
+const result = await probeReconnect(read);
+if (!result.ok) {
+  console.error(result);
+  const chunks = replay(reconnectCases[result.fixture], result.case);
+  await read(chunks);
+  process.exitCode = 1;
+}
+```
+
+Start each `read(chunks)` with an empty cursor. After EOF return `{ events: [{ id, data }], lastEventId }` or a promise for it. Use the actual cursor your client would send. Use strings, including `''` for an empty cursor. The [four fixtures](examples/reconnect.mjs) cover ID-only updates, resets with and without a colon, and IDs containing NUL.
+
+The probe stops at the first failure. Each stream runs whole, byte by byte, at every single split and as every shorter prefix in one piece (238 reads on success). It checks reader state only. Test HTTP headers, retries and reconnects separately.
+
 <a id="replay-28-text-cases-in-any-language"></a>
 
 ## Replay text cases in any language

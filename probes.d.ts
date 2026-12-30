@@ -33,3 +33,25 @@ export type DeliveryResult =
 export function probeDelivery(
   read: (input: DeliveryInput) => PromiseLike<unknown>
 ): Promise<DeliveryResult>;
+
+export type ReconnectFixture = 'silent' | 'reset' | 'bare' | 'nul';
+export const reconnectCases: Readonly<Record<ReconnectFixture, string>>;
+export interface ReconnectState {
+  events: readonly { id: string; data: string }[];
+  lastEventId: string;
+}
+export type ReconnectResult =
+  | { ok: true; checked: number }
+  | {
+      ok: false;
+      checked: number;
+      fixture: ReconnectFixture;
+      case: 'whole' | 'byte' | `split:${number}` | `prefix:${number}`;
+      reason: 'event-count' | 'adapter-shape' | 'event-id' | 'event-data' | 'cursor' | 'reader-threw';
+      index?: number;
+    };
+
+/** Start with an empty cursor for each read and return the committed ID at EOF. */
+export function probeReconnect(
+  read: (chunks: ReplayChunk[]) => ReconnectState | PromiseLike<ReconnectState>
+): Promise<ReconnectResult>;

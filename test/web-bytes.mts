@@ -1,7 +1,7 @@
 // From a checkout with TypeScript installed:
 // tsc --strict --noEmit --target es2022 --module nodenext test/web-bytes.mts
 import { check, replay } from 'sse-shatter';
-import { probeDelivery } from 'sse-shatter/probes';
+import { probeDelivery, probeReconnect, reconnectCases } from 'sse-shatter/probes';
 
 // Input may be shared. The chunks are owned copies, even for an empty read.
 const wire = new TextEncoder().encode('data: ok\n\n');
@@ -39,3 +39,10 @@ const delivery = await probeDelivery(async ({ stream, onChunk }) => {
   }
 });
 if (!delivery.ok) throw new Error('unexpected delivery');
+
+const empty = await probeReconnect(async parts => {
+  await new Blob(parts).text();
+  return { events: [], lastEventId: '' };
+});
+if (empty.ok || empty.reason !== 'event-count') throw new Error('expected a missing event');
+replay(reconnectCases[empty.fixture], empty.case);
