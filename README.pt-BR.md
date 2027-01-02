@@ -77,6 +77,8 @@ if (!result.ok) process.exitCode = 1;
 
 [O exemplo](examples/provider.mjs) entrega uma nova `Response` da API Fetch a cada chamada. Passe essa resposta ao leitor local, sem fazer requisições. Retorne o texto completo como string ou promessa. Se a resposta inteira já falhar, o teste para em `first: 'whole'`. Caso contrário, testa cada corte e informa a primeira falha e o total. A comparação considera só o texto final. Para conferir ordem, IDs e desconexões, use os testes de eventos abaixo.
 
+Nesta cópia do código, `probe`, `probeJsonLines` e o exemplo de conclusão também aceitam [fluxos de bytes do Fetch](https://fetch.spec.whatwg.org/#concept-http-network-fetch) com `response.body.getReader({ mode: 'byob' })`. Cada solicitação à origem fornece um fragmento planejado. Um buffer menor pode dividi-lo de novo. Uma leitura mínima acima de um ou um array com elementos maiores pode juntar fragmentos. Para observar os cortes planejados, use um `Uint8Array` grande e o mínimo padrão. Use a visão de bytes devolvida pela leitura, pois o buffer fornecido é transferido.
+
 ## Um evento JSON pode ocupar duas linhas de dados?
 
 Faça um corte logo depois de `data: {"a":1,\n`. A próxima leitura começa com `data: "b":2}\n\n`. Se o leitor confundir o fim do primeiro bloco com uma linha em branco, vai tentar interpretar metade de um objeto. O inverso também importa. Mesmo com o JSON completo, o [envio do evento SSE](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation) exige uma linha em branco.
