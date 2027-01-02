@@ -98,6 +98,14 @@ The 230 offline checks cover LF, CRLF and CR, each in one chunk, at every single
 
 In the [Portkey SDK reproduction](https://github.com/Portkey-AI/portkey-node-sdk/pull/291), `response => new Stream(response)` first threw at `split:14` on LF. The original reader (`f750316`) differed in 67 layouts, and the proposed change (`e72c3dd`) passed all 230. These counts describe two synthetic inputs.
 
+## Is that error in a data field?
+
+Try [six portable JSON cases](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/error-fields.json) in any language. A line like `: data: {"error":"demo"}` is a [comment](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). Looking for `data:` anywhere in a line can report a fake error. Parsing each data line separately can miss a real one.
+
+Encode each `wire` as UTF-8. Compare the dispatched payload strings with `data` **before** parsing JSON. An event can span two data lines with a comment in between. The expected payload has one LF between the values even when the wire uses CRLF.
+
+From a checkout, run `node --test case-studies/error-fields.test.mjs`. To test your reader, replace `parse(chunks)` in that test with a function returning an array of strings. The seven tests include a deliberately broken pattern as a control.
+
 ## Did the stream finish successfully?
 
 Run `node --test test/completion.test.mjs` from a checkout. All three synthetic responses contain `ação`, but in this bridge an `error` followed by `message_stop` is still a failure. Only `end_turn` followed by `message_stop` completes the message. EOF after `content_block_stop` means it was interrupted.

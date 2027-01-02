@@ -98,6 +98,14 @@ As 230 verificações offline cobrem LF, CRLF e CR em bloco único, com um corte
 
 Na [reprodução com o SDK da Portkey](https://github.com/Portkey-AI/portkey-node-sdk/pull/291), a primeira exceção de `response => new Stream(response)` com LF ocorreu em `split:14`. O leitor original (`f750316`) divergiu em 67 cenários e a correção proposta (`e72c3dd`) passou nos 230. Esses números se referem a duas entradas sintéticas.
 
+## Esse erro está em um campo de dados?
+
+Experimente [seis casos em JSON](https://github.com/EwertonLealBR/sse-shatter/blob/main/case-studies/error-fields.json) em qualquer linguagem. Uma linha como `: data: {"error":"demo"}` é um [comentário](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation). Procurar `data:` em qualquer ponto da linha pode gerar um alarme falso. Interpretar cada linha de dados separadamente pode esconder um erro real.
+
+Converta cada `wire` para bytes UTF-8. Compare os textos entregues pelos eventos com `data` **antes** de interpretar o JSON. Um único evento pode ter duas linhas de dados separadas por um comentário. O texto esperado contém um LF entre os valores mesmo quando a transmissão usa CRLF.
+
+Na raiz do repositório, rode `node --test case-studies/error-fields.test.mjs`. Para testar seu leitor, substitua `parse(chunks)` no teste por uma função que retorne uma lista de textos. Os sete testes incluem um padrão propositalmente incorreto como controle.
+
 ## A transmissão terminou com sucesso?
 
 Na raiz do repositório, rode `node --test test/completion.test.mjs`. As três respostas sintéticas contêm `ação`, mas nesta integração um `error` seguido de `message_stop` continua sendo uma falha. Só `end_turn` seguido de `message_stop` conclui a mensagem. O fim do fluxo após `content_block_stop` indica uma interrupção.
