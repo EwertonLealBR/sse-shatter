@@ -34,7 +34,13 @@ node case-studies/openbridge-continuation.mjs ../openbridge
 node case-studies/openbridge-continuation.mjs ../openbridge --all-cuts
 ```
 
-The first command runs ten self-tests with a double. The others import the checkout's dispatcher, inject a synthetic Gemini response and try `previous_response_id` through the Responses adapter. Each pair has a fresh in-memory store. No provider account is needed.
+The first command runs twelve self-tests with a double. The others import the checkout's dispatcher, inject a synthetic Gemini response and try `previous_response_id` through the Responses adapter. Each pair has a fresh in-memory store. No provider account is needed.
+
+For an OpenAI Chat upstream, run `node case-studies/openbridge-continuation.mjs ../openbridge --chat`. Expect 90 pairs, or 2,267 with `--all-cuts` added. The default Gemini run stays the same. The Chat check accepts `finish_reason` or `[DONE]` alone. A text delta followed by EOF, even after a usage update, must fail without saving history. It also checks an explicit error before `[DONE]` and a successful turn with storage disabled.
+
+The same command against [the parent of OpenBridge #274](https://github.com/d-kavinraja/openbridge/commit/9847f082fe41999f6fb4189f924b628cf5dfa571) fails at `LF-eof whole`. Even with the stream in one piece, the adapter reports success without a terminal marker. With [the fix in #274](https://github.com/d-kavinraja/openbridge/pull/274) at [052928d](https://github.com/d-kavinraja/openbridge/commit/052928d6c25a2a05fa7d76a80d33dad726dd9078), all 2,267 pairs passed locally. The input is synthetic and the dispatcher comes from the selected checkout.
+
+The table below covers the default Gemini run.
 
 | First stream | Terminal event | Follow-up |
 | --- | --- | --- |
