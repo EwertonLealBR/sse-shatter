@@ -77,6 +77,8 @@ if (!result.ok) process.exitCode = 1;
 
 [The probe](examples/provider.mjs) hands your reader a fresh Fetch `Response` on each call. Return the assembled text as a string or promise. Pass the response directly to your local reader, without making a network request. A bad whole response stops the test at `first: 'whole'`. Otherwise it runs every single cut and reports the first failure and total count. Only the final text is compared. Use the parser checks below for event order, IDs and disconnects.
 
+In this checkout, `probe`, `probeJsonLines` and the completion example also support [Fetch byte streams](https://fetch.spec.whatwg.org/#concept-http-network-fetch) with `response.body.getReader({ mode: 'byob' })`. Each pull supplies one planned chunk. A smaller buffer can split it further. A minimum read size above one or a wider typed array can combine chunks. To observe the planned cuts, use a large `Uint8Array` and the default minimum. Read the returned view, since the supplied buffer is transferred.
+
 ## Can one JSON event span two data lines?
 
 Cut right after `data: {"a":1,\n`. The next read starts with `data: "b":2}\n\n`. A reader that treats the end of the first chunk as a blank line tries to parse half an object. The reverse case matters too. Even a complete JSON object needs a blank line for [SSE dispatch](https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation).
