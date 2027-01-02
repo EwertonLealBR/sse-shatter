@@ -1,0 +1,32 @@
+[
+  {
+    "name": "comment",
+    "wire": ": data: {\"error\":\"demo\"}\n\ndata: {\"ok\":1}\n\n",
+    "data": ["{\"ok\":1}"]
+  },
+  {
+    "name": "unknown-field",
+    "wire": "metadata: {\"error\":\"demo\"}\n\ndata: {\"ok\":1}\n\n",
+    "data": ["{\"ok\":1}"]
+  },
+  {
+    "name": "id-value",
+    "wire": "id: data: {\"error\":\"demo\"}\n\ndata: {\"ok\":1}\n\n",
+    "data": ["{\"ok\":1}"]
+  },
+  {
+    "name": "one-line",
+    "wire": "data: {\"error\":\"demo\"}\n\n",
+    "data": ["{\"error\":\"demo\"}"]
+  },
+  {
+    "name": "two-lines",
+    "wire": "data: {\"error\":\ndata: \"demo\"}\n\n",
+    "data": ["{\"error\":\n\"demo\"}"]
+  },
+  {
+    "name": "comment-between-data",
+    "wire": "data: {\"error\":\n: data: {\"ok\":1}\ndata: \"demo\"}\n\n",
+    "data": ["{\"error\":\n\"demo\"}"]
+  }
+]
