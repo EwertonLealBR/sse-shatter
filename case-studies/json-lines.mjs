@@ -1,6 +1,7 @@
 // Offline contract for readers that yield decoded JSON objects from a Fetch Response.
 import { isDeepStrictEqual } from 'node:util';
 import { replay } from 'sse-shatter';
+import { responseForChunks } from '../src/response.js';
 
 const samples = [
   {
@@ -22,13 +23,7 @@ function* layouts(size) {
 }
 
 async function compare(read, chunks, expected) {
-  const body = new ReadableStream({
-    start(controller) {
-      for (const chunk of chunks) controller.enqueue(chunk);
-      controller.close();
-    },
-  });
-  const response = new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+  const response = responseForChunks(chunks);
   let index = 0;
   try {
     for await (const value of await read(response)) {
