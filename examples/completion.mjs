@@ -1,5 +1,6 @@
 // These synthetic endings belong to one bridge, not to SSE in general.
 import { replay } from 'sse-shatter';
+import { responseForChunks } from '../src/response.js';
 
 const event = (type, fields = {}) =>
   'event: ' + type + '\ndata: ' + JSON.stringify({ type, ...fields }) + '\n\n';
@@ -14,22 +15,13 @@ const endings = [
   { status: 'interrupted', tail: '' },
 ];
 
-function responseFor(tail, plan) {
-  return new Response(new ReadableStream({
-    start(controller) {
-      for (const chunk of replay(prefix + tail, plan)) controller.enqueue(chunk);
-      controller.close();
-    },
-  }), { headers: { 'content-type': 'text/event-stream' } });
-}
-
 export async function probeCompletion(read) {
   if (typeof read !== 'function') throw new TypeError('Expected a response reader');
   const failures = [];
   for (const { status, tail, errorType } of endings) {
     // The utf8 plan splits both ç and ã between their two bytes.
     for (const plan of ['whole', 'utf8']) {
-      const response = responseFor(tail, plan);
+      const response = responseForChunks(replay(prefix + tail, plan));
       let reason;
       try {
         const got = await read(response);
