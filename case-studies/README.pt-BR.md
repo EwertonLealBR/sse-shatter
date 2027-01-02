@@ -34,7 +34,13 @@ node case-studies/openbridge-continuation.mjs ../openbridge
 node case-studies/openbridge-continuation.mjs ../openbridge --all-cuts
 ```
 
-O primeiro comando roda dez testes com um simulador. Os outros importam o código da cópia local do OpenBridge, simulam uma resposta do Gemini e tentam usar `previous_response_id` pelo adaptador de Responses. Cada par de pedidos começa com um histórico vazio em memória. Dispensa conta em provedor.
+O primeiro comando roda doze testes com um simulador. Os outros importam o código da cópia local do OpenBridge, simulam uma resposta do Gemini e tentam usar `previous_response_id` pelo adaptador de Responses. Cada par de pedidos começa com um histórico vazio em memória. Dispensa conta em provedor.
+
+Para simular o OpenAI Chat como provedor, rode `node case-studies/openbridge-continuation.mjs ../openbridge --chat`. Espere 90 pares ou 2.267 se acrescentar `--all-cuts`. O modo padrão do Gemini permanece igual. O teste do Chat aceita `finish_reason` ou `[DONE]` isoladamente. Se o fluxo terminar após um trecho de texto, mesmo com uma atualização de uso, a resposta deve falhar sem gravar histórico. O teste também cobre um erro explícito antes de `[DONE]` e uma resposta completa com armazenamento desativado.
+
+O mesmo comando na [versão anterior ao OpenBridge #274](https://github.com/d-kavinraja/openbridge/commit/9847f082fe41999f6fb4189f924b628cf5dfa571) falha em `LF-eof whole`. Mesmo com o fluxo inteiro de uma vez, o adaptador informa sucesso sem marcador final. Com a [correção do #274](https://github.com/d-kavinraja/openbridge/pull/274) no [commit 052928d](https://github.com/d-kavinraja/openbridge/commit/052928d6c25a2a05fa7d76a80d33dad726dd9078), os 2.267 pares passaram localmente. A entrada é simulada e o código que encaminha as requisições vem da versão escolhida.
+
+A tabela abaixo cobre o modo padrão do Gemini.
 
 | Primeira transmissão | Evento final | Pedido seguinte |
 | --- | --- | --- |

@@ -2,11 +2,13 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { checkContinuation } from './continuation.mjs';
 
-const usage = 'node case-studies/openbridge-continuation.mjs <trusted OpenBridge checkout> [--all-cuts]';
-const [root, option, ...extra] = process.argv.slice(2);
+const usage = 'node case-studies/openbridge-continuation.mjs <trusted OpenBridge checkout> [--chat] [--all-cuts]';
+const [root, ...options] = process.argv.slice(2);
+const flags = new Set(options);
 if (root === '--help') {
   console.log(usage);
-} else if (!root || root.startsWith('-') || (option !== undefined && option !== '--all-cuts') || extra.length) {
+} else if (!root || root.startsWith('-') || flags.size !== options.length ||
+    options.some(flag => flag !== '--chat' && flag !== '--all-cuts')) {
   console.error(usage);
   process.exitCode = 2;
 } else {
@@ -17,7 +19,8 @@ if (root === '--help') {
     process.exitCode = 2;
   } else {
     try {
-      console.log('PASS', await checkContinuation(bridge.dispatchUniversalRequest, Boolean(option)));
+      const compat = flags.has('--chat') ? 'openai-chat' : 'gemini';
+      console.log('PASS', await checkContinuation(bridge.dispatchUniversalRequest, flags.has('--all-cuts'), compat));
     } catch (err) {
       console.error('FAIL', err.message);
       process.exitCode = 1;

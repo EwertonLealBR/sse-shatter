@@ -10,12 +10,26 @@ const cases = [
   ['no-store', text + stop, true, false],
 ];
 
+const chatText = frame({ choices: [{ delta: { content: 'ação' }, finish_reason: null }] });
+const finish = frame({ choices: [{ delta: {}, finish_reason: 'stop' }] });
+const done = 'data: [DONE]\n\n';
+const usage = frame({ choices: [], usage: { completion_tokens: 2 } });
+const chatCases = [
+  ['finish', chatText + finish, true, true],
+  ['done', chatText + done, true, true],
+  ['eof', chatText, false, true],
+  ['usage-eof', chatText + usage, false, true],
+  ['error', chatText + failure + done, false, true],
+  ['private', chatText + finish + done, true, false],
+];
+
 class Mismatch extends Error {}
 function expect(condition, label) {
   if (!condition) throw new Mismatch(label);
 }
 
-async function exercise(dispatch, wire, plan, success, store) {
+async function exercise(dispatch, wire, plan, success, store, compat) {
+  const chat = compat === 'openai-chat';
   const history = new Map();
   let writes = 0;
   const reads = [];
@@ -36,12 +50,12 @@ async function exercise(dispatch, wire, plan, success, store) {
         body: follow ? { input: 'next', stream: true, previous_response_id: previous }
           : { input: 'first', stream: true, store },
         route: { provider: 'local', modelId: 'test' },
-        provider: { compat: 'gemini', baseUrl: 'https://example.invalid', token: 'local' },
+        provider: { compat, baseUrl: 'https://example.invalid', token: 'local' },
         stateStore,
         res: { writeHead() {}, write(chunk) { output.push(Buffer.from(chunk)); }, end() { ended++; } },
         async fetchImpl(url, init) {
           requests.push(JSON.parse(init.body));
-          const chunks = follow ? [Buffer.from(text + stop)] : replay(wire, plan);
+          const chunks = follow ? [Buffer.from(chat ? chatText + finish + done : text + stop)] : replay(wire, plan);
           return new Response(new ReadableStream({
             start(controller) {
               for (const bytes of chunks) controller.enqueue(bytes);
@@ -63,8 +77,10 @@ async function exercise(dispatch, wire, plan, success, store) {
     expect(!follow || resume, 'unexpected continuation');
     expect(reads.length === Number(follow) && (!follow || history.has(reads[0])), 'history lookup');
     expect(requests.length === 1 && ended === 1 && result.status === 200, 'request or transport');
-    const prior = requests[0].contents.filter(m => m.role === 'model').flatMap(m => m.parts);
-    expect(prior.length === Number(follow) && (!follow || prior[0].text === 'ação'), 'missing or duplicated history');
+    const prior = chat
+      ? requests[0].messages.filter(m => m.role === 'assistant').map(m => m.content)
+      : requests[0].contents.filter(m => m.role === 'model').flatMap(m => m.parts.map(p => p.text));
+    expect(prior.length === Number(follow) && (!follow || prior[0] === 'ação'), 'missing or duplicated history');
     const events = reference(Buffer.concat(output)).map(e => JSON.parse(e.data));
     const terminals = events.filter(e => ['response.failed', 'response.completed', 'response.incomplete'].includes(e.type));
     expect(terminals.length === 1 && terminals[0] === events.at(-1), 'terminal event count or order');
@@ -81,16 +97,18 @@ async function exercise(dispatch, wire, plan, success, store) {
 }
 
 // Each plan uses a fresh store shared only by its two requests.
-export async function checkContinuation(dispatch, allCuts = false) {
+export async function checkContinuation(dispatch, allCuts = false, compat = 'gemini') {
+  if (!['gemini', 'openai-chat'].includes(compat)) throw new TypeError('unknown protocol');
+  const suite = compat === 'openai-chat' ? chatCases : cases;
   let count = 0;
   for (const [style, ending] of [['LF', '\n'], ['CRLF', '\r\n'], ['CR', '\r']]) {
-    for (const [name, body, success, store] of cases) {
+    for (const [name, body, success, store] of suite) {
       const wire = Buffer.from(body.replaceAll('\n', ending));
       const plans = ['whole', 'byte', 'utf8', 'crlf', 'seed:13'];
       if (allCuts) for (let i = 1; i < wire.length; i++) plans.push('split:' + i);
       for (const plan of plans) {
         try {
-          await exercise(dispatch, wire, plan, success, store);
+          await exercise(dispatch, wire, plan, success, store, compat);
         } catch (err) {
           const reason = err instanceof Mismatch ? err.message : 'unexpected adapter output';
           throw new Error(style + '-' + name + ' ' + plan + ': ' + reason);
